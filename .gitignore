@@ -17,6 +17,10 @@ build/
 *.db-shm
 *.db-wal
 
+# Copied runtime brand assets (master files live in .assets/)
+src/braw/web/static/img/*
+!src/braw/web/static/img/.gitkeep
+
 # OS / Editor clutter
 .DS_Store
 .vscode/

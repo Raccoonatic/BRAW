@@ -1,0 +1,157 @@
+<!-- ********************************************************************** -->
+<!--                                                                        -->
+<!--                                                 ▒▓              ▓▒     -->
+<!-- notifications.html                             ▒▒ ▓▓▓        ▓▓▓ ▒▒    -->
+<!--                                                ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒    -->
+<!-- By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█     -->
+<!--                                                 ███████░░░░███████     -->
+<!-- Created: 2026/12/23 22:38:57 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░    -->
+<!-- Updated: 2026/12/23 22:39:00 by Mapache            ▒ ░██  ██░ ▒        -->
+<!--                                                       ██████           -->
+<!--                                                                        -->
+<!-- ********************************************************************** -->
+
+{% extends "base.html" %}
+{% block title %}BRAW — Notifications &amp; Diagnostics{% endblock %}
+
+{% block content %}
+<div class="stack">
+  <!-- Section 1: One-Click Diagnostics & Sanitized Report Export -->
+  <section class="glass-card">
+    <div class="row-between" style="margin-bottom:0.85rem;">
+      <div>
+        <h1 style="margin:0 0 0.25rem;">Diagnostics &amp; Health Check</h1>
+        <p class="muted" style="margin:0;">
+          Verify hardware, network, Pi-hole DNS filtering, IPv6 risks, and router status in one click.
+        </p>
+      </div>
+      <div class="row">
+        <form method="post" action="{{ url_for('notifications.run_check') }}" style="margin:0;" data-braw-lock="true" data-lock-title="Running Diagnostics" data-lock-step="Checking network, DNS, and Pi-hole...">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-primary">Run Diagnostic Check</button>
+        </form>
+        <a class="btn" href="{{ url_for('notifications.download_report') }}">Download diagnostic-report.txt</a>
+      </div>
+    </div>
+
+    {% if last_diag %}
+      <div class="row" style="margin-bottom:1rem;">
+        <span class="pill {% if last_diag.overall_status == 'Working' %}pill-success{% elif last_diag.overall_status == 'Failed' %}pill-danger{% else %}pill-warning{% endif %}">
+          <span class="pill-dot"></span>Overall: {{ last_diag.overall_status }}
+        </span>
+        <span class="pill {% if last_diag.pihole_ready_on_pi %}pill-success{% else %}pill-muted{% endif %}">
+          Pi-hole on Pi: {{ "Working" if last_diag.pihole_ready_on_pi else "Not ready" }}
+        </span>
+        <span class="pill {% if last_diag.network_wide_ready %}pill-success{% else %}pill-warning{% endif %}">
+          Whole Network: {{ "Protected" if last_diag.network_wide_ready else "Router step pending" }}
+        </span>
+        <span class="muted mono" style="font-size:0.82rem;">Last run: {{ last_diag.timestamp_utc }}</span>
+      </div>
+
+      <table class="braw-table">
+        <thead>
+          <tr><th>Check</th><th>Status</th><th>Details &amp; Next Step</th></tr>
+        </thead>
+        <tbody>
+          {% for check in last_diag.checks %}
+          <tr>
+            <td><strong>{{ check.name }}</strong></td>
+            <td>
+              <span class="pill {% if check.status == 'Working' %}pill-success{% elif check.status == 'Failed' %}pill-danger{% elif check.status == 'Needs attention' %}pill-warning{% else %}pill-muted{% endif %}">
+                <span class="pill-dot"></span>{{ check.status }}
+              </span>
+            </td>
+            <td>
+              <div>{{ check.summary }}</div>
+              {% if check.next_step %}
+                <div class="muted" style="font-size:0.84rem; margin-top:0.2rem;">
+                  Next step: {{ check.next_step }}
+                  {% if 'IPv6' in check.name %}
+                    — <a href="{{ url_for('faq.detail', slug='03-ipv6-ads-still-showing') }}" style="color:var(--accent-cyan);">Read IPv6 Guide →</a>
+                  {% elif 'Router' in check.name %}
+                    — <a href="{{ url_for('faq.detail', slug='02-router-dhcp-and-dns') }}" style="color:var(--accent-cyan);">Read Router Guide →</a>
+                  {% elif 'Ad-Blocking' in check.name %}
+                    — <a href="{{ url_for('faq.detail', slug='05-site-broken-or-pausing-blocking') }}" style="color:var(--accent-cyan);">Read Blocking Guide →</a>
+                  {% endif %}
+                </div>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted" style="margin:0;">
+        No diagnostic snapshot saved yet. Click <strong>Run Diagnostic Check</strong> to inspect your setup.
+      </p>
+    {% endif %}
+  </section>
+
+  <!-- Section 2: Persistent Notifications & Error History -->
+  <section class="glass-card">
+    <div class="row-between" style="margin-bottom:1rem;">
+      <div>
+        <h2 style="margin:0 0 0.25rem; font-size:1.2rem;">Persistent Notifications</h2>
+        <p class="muted" style="margin:0;">
+          All system alerts, warnings, and errors are saved permanently across reboots with secrets automatically redacted.
+        </p>
+      </div>
+
+      <form method="post" action="{{ url_for('notifications.mark_read') }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-ghost" {% if unread_count == 0 %}disabled{% endif %}>
+          Mark All Read
+        </button>
+      </form>
+    </div>
+
+    <!-- Filter Pills -->
+    <div class="row" style="margin-bottom:1rem;">
+      <a class="btn btn-sm {% if not selected_level and not unread_only %}btn-primary{% endif %}" href="{{ url_for('notifications.view') }}">All</a>
+      <a class="btn btn-sm {% if unread_only %}btn-primary{% endif %}" href="{{ url_for('notifications.view', unread='1') }}">Unread ({{ unread_count }})</a>
+      <a class="btn btn-sm {% if selected_level == 'ERROR' %}btn-danger{% endif %}" href="{{ url_for('notifications.view', level='ERROR') }}">Errors</a>
+      <a class="btn btn-sm {% if selected_level == 'WARNING' %}btn-warning{% endif %}" href="{{ url_for('notifications.view', level='WARNING') }}">Warnings</a>
+      <a class="btn btn-sm {% if selected_level == 'INFO' %}btn-primary{% endif %}" href="{{ url_for('notifications.view', level='INFO') }}">Info</a>
+    </div>
+
+    {% if events %}
+      <div class="stack" style="gap:0.75rem;">
+        {% for ev in events %}
+        <article class="notif-card {% if not ev.is_read %}notif-unread{% endif %} notif-{{ ev.level | lower }}">
+          <div class="row-between" style="margin-bottom:0.35rem;">
+            <div class="row">
+              <span class="pill {% if ev.level == 'ERROR' %}pill-danger{% elif ev.level == 'WARNING' %}pill-warning{% else %}pill-success{% endif %}">
+                {{ ev.level }}
+              </span>
+              <strong class="mono" style="font-size:0.86rem;">{{ ev.component }}{% if ev.operation %} / {{ ev.operation }}{% endif %}</strong>
+              {% if not ev.is_read %}<span class="pill pill-muted">Unread</span>{% endif %}
+            </div>
+            <div class="row">
+              <span class="muted mono" style="font-size:0.8rem;">{{ ev.timestamp }}</span>
+              {% if not ev.is_read %}
+              <form method="post" action="{{ url_for('notifications.mark_read') }}" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="event_id" value="{{ ev.id }}">
+                <button type="submit" class="btn btn-ghost btn-sm">Dismiss</button>
+              </form>
+              {% endif %}
+            </div>
+          </div>
+
+          <p style="margin:0.25rem 0;">{{ ev.message }}</p>
+
+          {% if ev.likely_cause %}
+            <p class="muted" style="margin:0.2rem 0; font-size:0.86rem;"><strong>Likely cause:</strong> {{ ev.likely_cause }}</p>
+          {% endif %}
+          {% if ev.next_step %}
+            <p class="muted" style="margin:0.2rem 0 0; font-size:0.86rem;"><strong>Next step:</strong> {{ ev.next_step }}</p>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted" style="margin:0;">No notifications match this filter.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

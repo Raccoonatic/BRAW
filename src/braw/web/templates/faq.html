@@ -1,0 +1,63 @@
+<!-- ********************************************************************** -->
+<!--                                                                        -->
+<!--                                                 ▒▓              ▓▒     -->
+<!-- faq.html                                       ▒▒ ▓▓▓        ▓▓▓ ▒▒    -->
+<!--                                                ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒    -->
+<!-- By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█     -->
+<!--                                                 ███████░░░░███████     -->
+<!-- Created: 2026/12/23 22:52:10 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░    -->
+<!-- Updated: 2026/12/23 22:52:18 by Mapache            ▒ ░██  ██░ ▒        -->
+<!--                                                       ██████           -->
+<!--                                                                        -->
+<!-- ********************************************************************** -->
+
+{% extends "base.html" %}
+{% block title %}BRAW — FAQ &amp; Help{% endblock %}
+
+{% block content %}
+<div class="stack">
+  <section class="glass-card">
+    <h1 style="margin:0 0 0.3rem;">FAQ &amp; Troubleshooting Guides</h1>
+    <p class="muted" style="margin:0 0 1rem;">
+      Plain-language answers stored offline right on your Raspberry Pi.
+    </p>
+
+    <form method="get" action="{{ url_for('faq.index') }}" class="row">
+      <input
+        class="braw-input"
+        style="flex:1; margin:0;"
+        type="search"
+        name="q"
+        value="{{ query }}"
+        placeholder="Search topics (e.g., ipv6, router, pause, braw.local)..."
+      >
+      <button type="submit" class="btn btn-primary">Search</button>
+      {% if query %}
+        <a class="btn btn-ghost" href="{{ url_for('faq.index') }}">Clear</a>
+      {% endif %}
+    </form>
+  </section>
+
+  {% if articles %}
+    <div class="grid-2">
+      {% for article in articles %}
+      <a class="glass-card faq-card" href="{{ url_for('faq.detail', slug=article.slug) }}">
+        <h2 style="margin:0 0 0.45rem; font-size:1.12rem; color:var(--accent-mint);">{{ article.title }}</h2>
+        <p class="muted" style="margin:0 0 0.85rem;">{{ article.summary }}</p>
+        <div class="row" style="gap:0.4rem;">
+          {% for tag in article.tags %}
+            <span class="pill pill-muted mono" style="font-size:0.74rem;">#{{ tag }}</span>
+          {% endfor %}
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <section class="glass-card">
+      <p class="muted" style="margin:0;">
+        No guides matched <strong class="mono">{{ query }}</strong>. Try a shorter keyword like <span class="mono">dns</span> or <span class="mono">router</span>.
+      </p>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

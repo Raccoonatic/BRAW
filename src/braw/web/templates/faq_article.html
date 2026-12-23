@@ -1,0 +1,36 @@
+<!-- ********************************************************************** -->
+<!--                                                                        -->
+<!--                                                 ▒▓              ▓▒     -->
+<!-- faq_article.html                               ▒▒ ▓▓▓        ▓▓▓ ▒▒    -->
+<!--                                                ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒    -->
+<!-- By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█     -->
+<!--                                                 ███████░░░░███████     -->
+<!-- Created: 2026/12/23 22:53:23 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░    -->
+<!-- Updated: 2026/12/23 22:53:26 by Mapache            ▒ ░██  ██░ ▒        -->
+<!--                                                       ██████           -->
+<!--                                                                        -->
+<!-- ********************************************************************** -->
+
+{% extends "base.html" %}
+{% block title %}BRAW FAQ — {{ article.title }}{% endblock %}
+
+{% block content %}
+<div class="stack">
+  <div>
+    <a class="btn btn-ghost" href="{{ url_for('faq.index') }}">← Back to All FAQ Guides</a>
+  </div>
+
+  <article class="glass-card faq-prose">
+    <h1 style="margin:0 0 0.5rem;">{{ article.title }}</h1>
+    <div class="row" style="margin-bottom:1.25rem; gap:0.4rem;">
+      {% for tag in article.tags %}
+        <span class="pill pill-muted mono" style="font-size:0.75rem;">#{{ tag }}</span>
+      {% endfor %}
+    </div>
+
+    <div class="faq-body">
+      {{ article.html_body | safe }}
+    </div>
+  </article>
+</div>
+{% endblock %}

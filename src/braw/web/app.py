@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:31:36 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 22:10:41 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/23 22:58:31 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -24,6 +24,7 @@ from flask import Flask, abort, flash, jsonify, redirect, render_template, reque
 from braw import __version__
 from braw.core.jobs import JobManager
 from braw.core.logger import create_rotating_logger
+from braw.core.metrics import TrafficTracker
 from braw.core.paths import BrawPaths, get_paths
 from braw.core.pihole_client import PiholeClient
 from braw.core.storage import BrawStore
@@ -37,6 +38,9 @@ from braw.web.auth import (
     validate_csrf,
     verify_login,
 )
+from braw.web.routes.faq import faq_bp
+from braw.web.routes.metrics import metrics_bp
+from braw.web.routes.notifications import notifications_bp
 from braw.web.routes.panel import panel_bp
 
 
@@ -89,6 +93,7 @@ def create_app(
         BRAW_STORE=store,
         BRAW_JOBS=job_manager,
         BRAW_PIHOLE=pihole,
+        BRAW_TRAFFIC_TRACKER=TrafficTracker(),
         BRAW_DRY_RUN=effective_dry_run,
     )
 
@@ -117,6 +122,9 @@ def create_app(
         }
 
     app.register_blueprint(panel_bp)
+    app.register_blueprint(metrics_bp)
+    app.register_blueprint(notifications_bp)
+    app.register_blueprint(faq_bp)
 
     @app.route("/login", methods=["GET", "POST"])
     def login() -> Any:

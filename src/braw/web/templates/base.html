@@ -35,11 +35,11 @@
       <a class="nav-link {% if request.endpoint == 'panel.home' %}active{% endif %}" href="{{ url_for('panel.home') }}">
         {{ "Control Panel" if setup_complete else "Next Steps" }}
       </a>
-      <a class="nav-link" href="#metrics">Metrics</a>
-      <a class="nav-link" href="#notifications">
+      <a class="nav-link {% if request.endpoint == 'metrics.view' %}active{% endif %}" href="{{ url_for('metrics.view') }}">Metrics</a>
+      <a class="nav-link {% if request.endpoint == 'notifications.view' %}active{% endif %}" href="{{ url_for('notifications.view') }}">
         Notifications{% if unread_count > 0 %} <span class="pill pill-warning">{{ unread_count }}</span>{% endif %}
       </a>
-      <a class="nav-link" href="#faq">FAQ</a>
+      <a class="nav-link {% if request.endpoint and request.endpoint.startswith('faq.') %}active{% endif %}" href="{{ url_for('faq.index') }}">FAQ</a>
       <a class="nav-link" href="#terminal">Terminal 🔒</a>
       <a class="nav-link nav-link-external" href="{{ pihole_admin_url }}" target="_blank" rel="noopener noreferrer">
         Open Pi-hole Admin ↗
