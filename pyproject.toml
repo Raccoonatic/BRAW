@@ -11,7 +11,14 @@ requires-python = ">=3.11"
 authors = [
     { name = "Luis \"Mapache\" Torcate" }
 ]
-dependencies = []
+dependencies = [
+    "flask>=3.1,<4.0",
+    "gunicorn>=23.0,<26.0",
+    "flask-sock>=0.7,<1.0",
+    "paramiko>=3.5,<5.0",
+    "psutil>=6.0,<8.0",
+    "markdown>=3.7,<4.0",
+]
 
 [project.optional-dependencies]
 dev = [

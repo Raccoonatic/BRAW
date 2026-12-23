@@ -1,0 +1,323 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                   ▒▓              ▓▒       */
+/*   braw.css                                       ▒▒ ▓▓▓        ▓▓▓ ▒▒      */
+/*                                                  ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒      */
+/*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
+/*                                                   ███████░░░░███████       */
+/*   Created: 2026/12/23 21:33:24 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
+/*   Updated: 2026/12/23 22:12:10 by Mapache            ▒ ░██  ██░ ▒          */
+/*                                                         ██████             */
+/*                                                                            */
+/* ************************************************************************** */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  background:
+    radial-gradient(circle at 12% 10%, rgba(29, 107, 255, 0.12), transparent 42%),
+    radial-gradient(circle at 88% 85%, rgba(9, 224, 163, 0.08), transparent 40%),
+    linear-gradient(180deg, var(--bg-abyss-top) 0%, var(--bg-abyss-bottom) 100%);
+  background-attachment: fixed;
+}
+
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Layer 1: Bioluminescent Canvas (populated in Milestone 6B) */
+#braw-oil-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Layer 2: Subtle bw.png Watermark */
+.braw-watermark {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  pointer-events: none;
+}
+.braw-watermark img {
+  width: min(440px, 65vw);
+  opacity: 0.04;
+  user-select: none;
+}
+
+/* Layer 3: Frosted Top Navigation Bar */
+.braw-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 1.5rem;
+  background: rgba(6, 11, 24, 0.78);
+  backdrop-filter: blur(var(--blur-nav));
+  -webkit-backdrop-filter: blur(var(--blur-nav));
+  border-bottom: 1px solid var(--border-glass);
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+  color: var(--text-primary);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.nav-brand img { width: 34px; height: 34px; object-fit: contain; }
+
+.nav-links, .nav-utils {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.nav-link {
+  padding: 0.45rem 0.85rem;
+  border-radius: 10px;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 0.92rem;
+  border: 1px solid transparent;
+  transition: all 0.18s ease;
+}
+.nav-link:hover, .nav-link.active {
+  color: var(--text-primary);
+  background: rgba(29, 107, 255, 0.14);
+  border-color: var(--border-glow-blue);
+}
+.nav-link-external {
+  border-color: rgba(9, 224, 163, 0.35);
+  color: var(--accent-mint);
+}
+
+/* Main Content Container & Frosted Cards */
+.braw-main {
+  position: relative;
+  z-index: 10;
+  width: min(1160px, 92vw);
+  margin: 2rem auto 4rem;
+}
+
+.glass-card {
+  background: var(--surface-glass);
+  backdrop-filter: blur(var(--blur-card));
+  -webkit-backdrop-filter: blur(var(--blur-card));
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-card);
+  padding: 1.6rem;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+}
+.glass-card:hover { border-color: rgba(56, 182, 255, 0.28); }
+
+/* Login Layout */
+.login-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  position: relative;
+  z-index: 10;
+}
+.login-card { width: min(420px, 92vw); text-align: center; }
+.login-logo {
+  width: 86px;
+  height: 86px;
+  object-fit: contain;
+  margin-bottom: 0.75rem;
+  filter: drop-shadow(0 0 14px rgba(9, 224, 163, 0.28));
+}
+.login-card h1 { margin: 0 0 0.35rem; font-size: 1.65rem; }
+.muted { color: var(--text-muted); font-size: 0.92rem; }
+
+/* Inputs & Buttons */
+.braw-input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  margin: 0.85rem 0;
+  border-radius: 12px;
+  border: 1px solid var(--border-glass);
+  background: rgba(5, 9, 20, 0.75);
+  color: var(--text-primary);
+  font-size: 1rem;
+  outline: none;
+}
+.braw-input:focus {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 0 3px rgba(56, 182, 255, 0.2);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.65rem 1.2rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-glass);
+  background: rgba(29, 107, 255, 0.16);
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 0.92rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.18s ease;
+}
+.btn:hover { border-color: var(--accent-cyan); transform: translateY(-1px); }
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent-mint), #06b888);
+  color: #041310;
+  border-color: transparent;
+}
+.btn-primary:hover { box-shadow: 0 0 22px rgba(9, 224, 163, 0.35); }
+.btn-ghost { background: transparent; padding: 0.4rem 0.75rem; font-size: 0.85rem; }
+
+/* Semantic Status Pills & Alerts */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.28rem 0.75rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid var(--border-glass);
+}
+.pill-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pill-success { color: var(--status-success); background: var(--tint-success); border-color: rgba(0, 230, 118, 0.38); }
+.pill-warning { color: var(--status-warning); background: var(--tint-warning); border-color: rgba(255, 140, 26, 0.42); }
+.pill-danger  { color: var(--status-danger);  background: var(--tint-danger);  border-color: rgba(255, 26, 140, 0.42); }
+.pill-muted   { color: var(--text-muted);     background: rgba(142, 162, 198, 0.12); }
+
+.alert-banner {
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  margin-bottom: 1rem;
+  border-left: 3px solid var(--status-danger);
+  background: var(--tint-danger);
+  color: var(--text-primary);
+  text-align: left;
+  font-size: 0.9rem;
+}
+.alert-success { border-left-color: var(--status-success); background: var(--tint-success); }
+.alert-warning { border-left-color: var(--status-warning); background: var(--tint-warning); }
+.alert-info    { border-left-color: var(--accent-cyan);    background: rgba(56, 182, 255, 0.12); }
+
+/* Layer 4: Blocking Progress Overlay */
+.lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 8, 20, 0.62);
+  backdrop-filter: blur(var(--blur-overlay));
+  -webkit-backdrop-filter: blur(var(--blur-overlay));
+}
+.lock-overlay.hidden { display: none; }
+.lock-modal { width: min(460px, 90vw); text-align: center; background: var(--surface-modal); }
+
+.orbital-spinner {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 1rem;
+  display: grid;
+  place-items: center;
+}
+.orbital-spinner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid rgba(56, 182, 255, 0.18);
+  border-top-color: var(--accent-mint);
+  border-right-color: var(--accent-blue);
+  animation: braw-spin 1.1s linear infinite;
+}
+.orbital-spinner img { width: 36px; height: 36px; object-fit: contain; }
+@keyframes braw-spin { to { transform: rotate(360deg); } }
+
+/* Ambient FX Off Mode (accessibility / older hardware) */
+body.fx-off #braw-oil-canvas { display: none; }
+body.fx-off .glass-card,
+body.fx-off .braw-nav,
+body.fx-off .lock-overlay {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(11, 19, 38, 0.94);
+}
+
+/* Progress Bar Inside Blocking Overlay */
+.progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(142, 162, 198, 0.16);
+  overflow: hidden;
+  margin-top: 1rem;
+}
+.progress-fill {
+  height: 100%;
+  width: 15%;
+  background: linear-gradient(90deg, var(--accent-blue), var(--accent-mint));
+  transition: width 0.35s ease;
+}
+
+/* Floating Bottom-Right Toast Notifications */
+.toast-container {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 90;
+  display: grid;
+  gap: 0.65rem;
+  max-width: min(380px, 90vw);
+}
+.toast {
+  padding: 0.85rem 1.05rem;
+  border-radius: 12px;
+  background: var(--surface-modal);
+  backdrop-filter: blur(var(--blur-card));
+  border: 1px solid var(--border-glass);
+  border-left: 3px solid var(--accent-cyan);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.toast-success { border-left-color: var(--status-success); }
+.toast-warning { border-left-color: var(--status-warning); }
+.toast-danger  { border-left-color: var(--status-danger); }
+
+/* Dashboard Grids, Buttons & Tables */
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; }
+.stack  { display: grid; gap: 1.25rem; }
+.row    { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+
+.btn-warning { background: var(--tint-warning); border-color: rgba(255, 140, 26, 0.45); color: var(--status-warning); }
+.btn-danger  { background: var(--tint-danger);  border-color: rgba(255, 26, 140, 0.45); color: var(--status-danger); }
+.btn-sm      { padding: 0.35rem 0.7rem; font-size: 0.82rem; border-radius: 9px; }
+
+.braw-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.braw-table th, .braw-table td {
+  text-align: left;
+  padding: 0.6rem 0.45rem;
+  border-bottom: 1px solid rgba(142, 162, 198, 0.12);
+}
+.braw-table th { color: var(--text-muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }

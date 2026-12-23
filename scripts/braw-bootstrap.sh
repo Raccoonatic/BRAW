@@ -7,7 +7,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:56:51 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 21:14:53 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/23 21:28:35 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -142,7 +142,7 @@ User=braw
 Group=braw
 WorkingDirectory=${APP_DIR}
 Environment=BRAW_ENV=production
-ExecStart=${APP_DIR}/.venv/bin/waitress-serve --host=0.0.0.0 --port=8085 braw.web.wsgi:app
+ExecStart=${APP_DIR}/.venv/bin/gunicorn --workers 1 --threads 8 --bind 0.0.0.0:8085 braw.web.wsgi:app
 Restart=on-failure
 RestartSec=5
 

@@ -1,0 +1,119 @@
+<!-- ********************************************************************** -->
+<!--                                                                        -->
+<!--                                                 ▒▓              ▓▒     -->
+<!-- next_steps.html                                ▒▒ ▓▓▓        ▓▓▓ ▒▒    -->
+<!--                                                ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒    -->
+<!-- By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█     -->
+<!--                                                 ███████░░░░███████     -->
+<!-- Created: 2026/12/23 22:06:55 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░    -->
+<!-- Updated: 2026/12/23 22:07:05 by Mapache            ▒ ░██  ██░ ▒        -->
+<!--                                                       ██████           -->
+<!--                                                                        -->
+<!-- ********************************************************************** -->
+
+{% extends "base.html" %}
+{% block title %}BRAW — Next Steps{% endblock %}
+
+{% block content %}
+<div class="stack">
+  <section class="glass-card">
+    <div class="row-between">
+      <div>
+        <h1 style="margin:0 0 0.3rem;">Next Steps — Set Up Pi-hole</h1>
+        <p class="muted" style="margin:0;">
+          Review your Raspberry Pi environment, pick an upstream DNS resolver, and launch installation.
+        </p>
+      </div>
+      <a class="btn btn-ghost" href="{{ url_for('panel.home', view='panel') }}">Preview Control Panel →</a>
+    </div>
+  </section>
+
+  <div class="grid-2">
+    <section class="glass-card">
+      <div class="row-between" style="margin-bottom:0.8rem;">
+        <h2 style="margin:0; font-size:1.15rem;">1. Hardware & OS Check</h2>
+        <span class="pill {% if inspection.overall_status == 'Working' %}pill-success{% elif inspection.overall_status == 'Unsupported' %}pill-danger{% else %}pill-warning{% endif %}">
+          <span class="pill-dot"></span>{{ inspection.overall_status }}
+        </span>
+      </div>
+      <p class="muted" style="margin:0 0 0.85rem;">
+        <strong>{{ inspection.hardware.model }}</strong> • <span class="mono">{{ inspection.hardware.architecture }}</span><br>
+        {{ inspection.operating_system.pretty_name }}
+      </p>
+      <table class="braw-table">
+        <tbody>
+          {% for check in inspection.checks %}
+          <tr>
+            <td>{{ check.name }}</td>
+            <td class="mono">{{ check.summary }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="glass-card">
+      <div class="row-between" style="margin-bottom:0.8rem;">
+        <h2 style="margin:0; font-size:1.15rem;">2. Network & Router Discovery</h2>
+        <span class="pill pill-muted">{{ router_assessment.support_level }}</span>
+      </div>
+      <table class="braw-table" style="margin-bottom:1rem;">
+        <tbody>
+          <tr><td>Active Interface</td><td class="mono">{{ network.active_interface or 'None' }} ({{ network.interface_kind }})</td></tr>
+          <tr><td>Pi IPv4 Address</td><td class="mono">{{ network.ipv4_address or 'Unknown' }}</td></tr>
+          <tr><td>Pi MAC Address</td><td class="mono">{{ network.mac_address or 'Unknown' }}</td></tr>
+          <tr><td>Default Gateway</td><td class="mono">{{ network.gateway_ip or 'Unknown' }} ({{ router_assessment.router.manufacturer }})</td></tr>
+          <tr><td>IPv6 DNS Risk</td><td class="mono">{{ "Detected — check FAQ" if network.ipv6_dns_detected else "None detected" }}</td></tr>
+        </tbody>
+      </table>
+      <p class="muted" style="margin:0;">
+        Pi-hole can be installed right away. Router configuration is tracked separately below and never blocks setup.
+      </p>
+    </section>
+  </div>
+
+  <section class="glass-card">
+    <h2 style="margin:0 0 0.5rem; font-size:1.2rem;">3. Choose Upstream DNS & Install Pi-hole</h2>
+    <p class="muted" style="margin:0 0 1rem;">
+      Allowed websites are forwarded to your chosen public DNS provider. You can change this anytime later.
+    </p>
+
+    <form method="post" action="{{ url_for('panel.start_install') }}" data-braw-lock="true" data-lock-title="Installing Pi-hole" data-lock-step="Starting deployment...">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="grid-2" style="margin-bottom:1.25rem;">
+        {% for preset in presets %}
+        <label class="glass-card" style="cursor:pointer; padding:1rem;">
+          <div class="row">
+            <input type="radio" name="upstream" value="{{ preset.key }}" {% if preset.key == selected_upstream %}checked{% endif %}>
+            <strong>{{ preset.label }}</strong>
+          </div>
+          <p class="muted" style="margin:0.45rem 0 0;">{{ preset.description }}</p>
+        </label>
+        {% endfor %}
+      </div>
+
+      <button type="submit" class="btn btn-primary">
+        {{ "Verify & Reconfigure Pi-hole" if pihole_already_installed else "Install & Configure Pi-hole" }}
+      </button>
+      {% if dry_run_mode %}
+        <span class="muted" style="margin-left:0.75rem;">Running in safe DRY-RUN sandbox mode.</span>
+      {% endif %}
+    </form>
+  </section>
+
+  <section class="glass-card">
+    <h2 style="margin:0 0 0.5rem; font-size:1.2rem;">4. Guided Router Steps (Protect Your Whole Network)</h2>
+    {% for warning in router_assessment.warnings %}
+      <div class="alert-banner alert-warning">{{ warning }}</div>
+    {% endfor %}
+    <div class="stack" style="gap:0.75rem;">
+      {% for step in router_assessment.manual_steps %}
+      <div style="padding:0.75rem 1rem; border-radius:12px; background:rgba(5,9,20,0.45); border:1px solid var(--border-glass);">
+        <strong>Step {{ step.step_number }}: {{ step.title }}</strong>
+        <p class="muted" style="margin:0.3rem 0 0;">{{ step.instruction }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

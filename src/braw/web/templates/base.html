@@ -1,0 +1,100 @@
+<!-- ********************************************************************** -->
+<!--                                                                        -->
+<!--                                                 ▒▓              ▓▒     -->
+<!-- base.html                                      ▒▒ ▓▓▓        ▓▓▓ ▒▒    -->
+<!--                                                ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒    -->
+<!-- By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█     -->
+<!--                                                 ███████░░░░███████     -->
+<!-- Created: 2026/12/23 21:34:13 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░    -->
+<!-- Updated: 2026/12/23 21:34:16 by Mapache            ▒ ░██  ██░ ▒        -->
+<!--                                                       ██████           -->
+<!--                                                                        -->
+<!-- ********************************************************************** -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}BRAW{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/silhouette.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/braw.css') }}">
+</head>
+<body>
+  <canvas id="braw-oil-canvas" aria-hidden="true"></canvas>
+
+  {% block nav %}
+  <header class="braw-nav">
+    <a class="nav-brand" href="{{ url_for('panel.home') }}">
+      <img src="{{ url_for('static', filename='img/main.png') }}" alt="BRAW Logo">
+      <span>BRAW</span>
+    </a>
+
+    <nav class="nav-links" aria-label="Main navigation">
+      <a class="nav-link {% if request.endpoint == 'panel.home' %}active{% endif %}" href="{{ url_for('panel.home') }}">
+        {{ "Control Panel" if setup_complete else "Next Steps" }}
+      </a>
+      <a class="nav-link" href="#metrics">Metrics</a>
+      <a class="nav-link" href="#notifications">
+        Notifications{% if unread_count > 0 %} <span class="pill pill-warning">{{ unread_count }}</span>{% endif %}
+      </a>
+      <a class="nav-link" href="#faq">FAQ</a>
+      <a class="nav-link" href="#terminal">Terminal 🔒</a>
+      <a class="nav-link nav-link-external" href="{{ pihole_admin_url }}" target="_blank" rel="noopener noreferrer">
+        Open Pi-hole Admin ↗
+      </a>
+    </nav>
+
+    <div class="nav-utils">
+      {% if pihole_blocking is true %}
+        <span class="pill pill-success"><span class="pill-dot"></span>Working</span>
+      {% elif pihole_blocking is false %}
+        <span class="pill pill-warning"><span class="pill-dot"></span>Paused</span>
+      {% else %}
+        <span class="pill pill-muted"><span class="pill-dot"></span>Not configured</span>
+      {% endif %}
+
+      <button type="button" id="fx-toggle-btn" class="btn btn-ghost" title="Toggle Ambient Effects">
+        FX: On
+      </button>
+
+      <form method="post" action="{{ url_for('logout') }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-ghost">Sign out ({{ username }})</button>
+      </form>
+    </div>
+  </header>
+  {% endblock %}
+
+  {% block body %}
+  <main class="braw-main">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, text in messages %}
+        <div class="alert-banner alert-{{ category }}">{{ text }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  {% endblock %}
+
+  <div id="braw-toasts" class="toast-container" aria-live="polite"></div>
+
+  <div id="braw-lock-overlay" class="lock-overlay {% if not active_job %}hidden{% endif %}" role="alertdialog" aria-modal="true">
+    <div class="glass-card lock-modal">
+      <div class="orbital-spinner">
+        <img src="{{ url_for('static', filename='img/silhouette.png') }}" alt="">
+      </div>
+      <h2 id="lock-title">{{ active_job.name if active_job else "Working..." }}</h2>
+      <p id="lock-step" class="muted mono">{{ active_job.current_step if active_job else "Please wait..." }}</p>
+      <div class="progress-track">
+        <div id="lock-progress-fill" class="progress-fill" style="width: {{ active_job.progress if active_job else 15 }}%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/bioluminescence.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/braw-ui.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,56 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                   ▒▓              ▓▒       */
+/*   tokens.css                                     ▒▒ ▓▓▓        ▓▓▓ ▒▒      */
+/*                                                  ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒      */
+/*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
+/*                                                   ███████░░░░███████       */
+/*   Created: 2026/12/23 21:32:54 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
+/*   Updated: 2026/12/23 21:33:42 by Mapache            ▒ ░██  ██░ ▒          */
+/*                                                         ██████             */
+/*                                                                            */
+/* ************************************************************************** */
+
+:root {
+  /* Deep Space-Ocean Backdrop */
+  --bg-abyss-top: #050814;
+  --bg-abyss-bottom: #081124;
+
+  /* Frosted Glass Surfaces */
+  --surface-glass: rgba(11, 19, 38, 0.68);
+  --surface-glass-hover: rgba(16, 28, 54, 0.78);
+  --surface-modal: rgba(8, 15, 32, 0.86);
+  --border-glass: rgba(142, 162, 198, 0.16);
+  --border-glow-blue: rgba(56, 182, 255, 0.42);
+  --border-glow-mint: rgba(9, 224, 163, 0.45);
+
+  /* Signature Personal Accents */
+  --accent-mint: #09e0a3;
+  --accent-blue: #1d6bff;
+  --accent-cyan: #38b6ff;
+
+  /* Calibrated Semantic Statuses */
+  --status-success: #00e676;
+  --status-warning: #ff8c1a;
+  --status-danger: #ff1a8c;
+  --status-unsupported: #9d7dff;
+
+  /* Tinted Badge Fills */
+  --tint-success: rgba(0, 230, 118, 0.12);
+  --tint-warning: rgba(255, 140, 26, 0.14);
+  --tint-danger: rgba(255, 26, 140, 0.14);
+  --tint-unsupported: rgba(157, 125, 255, 0.14);
+
+  /* Typography */
+  --text-primary: #eaf2ff;
+  --text-muted: #8ea2c6;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Blur & Corners */
+  --blur-card: 14px;
+  --blur-nav: 16px;
+  --blur-overlay: 22px;
+  --radius-card: 16px;
+  --radius-pill: 999px;
+}

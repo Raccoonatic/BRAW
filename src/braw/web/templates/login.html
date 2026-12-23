@@ -1,0 +1,48 @@
+<!-- ********************************************************************** -->
+<!--                                                                        -->
+<!--                                                 ▒▓              ▓▒     -->
+<!-- login.html                                     ▒▒ ▓▓▓        ▓▓▓ ▒▒    -->
+<!--                                                ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒    -->
+<!-- By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█     -->
+<!--                                                 ███████░░░░███████     -->
+<!-- Created: 2026/12/23 21:34:49 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░    -->
+<!-- Updated: 2026/12/23 21:34:51 by Mapache            ▒ ░██  ██░ ▒        -->
+<!--                                                       ██████           -->
+<!--                                                                        -->
+<!-- ********************************************************************** -->
+
+{% extends "base.html" %}
+{% block title %}BRAW — Sign In{% endblock %}
+{% block nav %}{% endblock %}
+
+{% block body %}
+<div class="braw-watermark" aria-hidden="true">
+  <img src="{{ url_for('static', filename='img/bw.png') }}" alt="">
+</div>
+
+<section class="login-shell">
+  <div class="glass-card login-card">
+    <img class="login-logo" src="{{ url_for('static', filename='img/main.png') }}" alt="BRAW Logo">
+    <h1>Hi, {{ username }}</h1>
+    <p class="muted">Enter your BRAW password to manage your Raspberry Pi.</p>
+
+    {% if error_message %}
+      <div class="alert-banner">{{ error_message }}</div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('login', next=request.args.get('next', '')) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input
+        class="braw-input"
+        type="password"
+        name="password"
+        placeholder="Password"
+        autocomplete="current-password"
+        required
+        autofocus
+      >
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Unlock BRAW</button>
+    </form>
+  </div>
+</section>
+{% endblock %}
