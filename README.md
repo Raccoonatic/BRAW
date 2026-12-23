@@ -13,7 +13,7 @@
 
 <p align="center"><i>This project was created as a Christmas present for a great brother and father</i></p>
 
-<h3 align="center"><img src=".assets/banner.png" alt="Bruce Banner" width="900"></h3>
+<h3 align="center"><img src=".assets/banner.jpeg" alt="Bruce Banner" width="900"></h3>
 
 <h1 align="center">🦝🌌 B.R.A.W. 🌌🦝</h1>
 <p align="center"><b><em>Beginner-friendly Raspberry Pi Ad-blocking Workbench</em></b></p>

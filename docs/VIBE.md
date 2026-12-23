@@ -119,7 +119,7 @@ All original brand artwork lives in `.assets/` at the repository root. For secur
 | **`main.png`** | Full-color geometric raccoon/fox emblem in deep teal, electric cyan-blue, crisp white, and silver crest. | • Top-left navigation bar brand mark (`32–36px`)<br>• `"Hi, <USERNAME>"` login card header (`72–88px`)<br>• Initial Welcome / Setup header | Add a soft ambient drop-shadow (`drop-shadow(0 0 12px rgba(9, 224, 163, 0.25))`) on hero placements so it floats gently off the dark glass. |
 | **`silhouette.png`** | Minimal solid mint-teal (`#09e0a3`) emblem outline. | • Browser tab **favicon** (`16×16` / `32×32`)<br>• Centerpiece inside **blocking loading/progress animations** | Inside loading overlays, gently pulse opacity (`0.75 ↔ 1.0`) centered inside a smooth rotating `#1d6bff → #09e0a3` orbital ring. |
 | **`bw.png`** | High-contrast monochrome emblem. | • Background watermark behind login & empty states (`3%–5%` opacity)<br>• Error pages, failed diagnostic cards & offline/rebooting overlays (`15%–20%` opacity) | Never compete with readable text. On error states, pair the muted `bw.png` emblem with a sharp `2px` neon magenta (`#ff1a8c`) accent bar. |
-| **`banner.png`** | Wide project header graphic. | • Repository `README.md` header only | Not deployed to `src/braw/web/static/img/`. |
+| **`banner.jpeg`** | Wide project header graphic. | • Repository `README.md` header only | Not deployed to `src/braw/web/static/img/`. |
 
 ---
 

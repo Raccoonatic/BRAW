@@ -20,7 +20,7 @@
 
 ## 1. Ownership & Scope
 
-This repository and all original materials contained within it—including, without limitation, source code, shell scripts, configuration templates, documentation (`README.md`, `./docs/*`), UI design assets, and original brand artwork located in `.assets/` (including `main.png`, `silhouette.png`, `bw.png`, and `banner.png`)—are the exclusive intellectual property of **Luis "Mapache" Torcate** ("the Copyright Holder").
+This repository and all original materials contained within it—including, without limitation, source code, shell scripts, configuration templates, documentation (`README.md`, `./docs/*`), UI design assets, and original brand artwork located in `.assets/` (including `main.png`, `silhouette.png`, `bw.png`, and `banner.jpeg`)—are the exclusive intellectual property of **Luis "Mapache" Torcate** ("the Copyright Holder").
 
 ---
 

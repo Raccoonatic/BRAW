@@ -31,7 +31,7 @@ braw/
 ├── pyproject.toml                      # Python package metadata, entry points, pinned dependencies
 ├── .gitignore                          # Excludes venvs, caches, .braw-tools/, secrets, local DBs
 ├── .assets/                            # Source brand artwork (transparent PNGs)
-│   ├── banner.png                      # README header banner
+│   ├── banner.jpeg                      # README header banner
 │   ├── main.png                        # Full-color navbar & login logo
 │   ├── silhouette.png                  # Favicon & blocking-overlay spinner icon
 │   └── bw.png                          # Low-opacity watermark & error-state emblem
@@ -135,7 +135,7 @@ Never serve files directly from the repository root or hidden `.assets/` directo
    - `.assets/main.png`
    - `.assets/silhouette.png`
    - `.assets/bw.png`
-   - `.assets/banner.png` *(used by `README.md` only; not deployed to the web app)*
+   - `.assets/banner.jpeg` *(used by `README.md` only; not deployed to the web app)*
 2. During local setup or Pi provisioning, the asset sync step copies **only** `main.png`, `silhouette.png`, and `bw.png` into `src/braw/web/static/img/` so Flask serves strictly whitelisted static files.
 
 ### 2.4 Local Development Configuration Files
