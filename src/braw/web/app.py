@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:31:36 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 22:58:31 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/23 23:15:05 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -20,11 +20,13 @@ from pathlib import Path
 from typing import Any
 
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from flask_sock import Sock
 
 from braw import __version__
 from braw.core.jobs import JobManager
 from braw.core.logger import create_rotating_logger
 from braw.core.metrics import TrafficTracker
+from braw.core.terminal import TerminalSessionManager
 from braw.core.paths import BrawPaths, get_paths
 from braw.core.pihole_client import PiholeClient
 from braw.core.storage import BrawStore
@@ -42,6 +44,7 @@ from braw.web.routes.faq import faq_bp
 from braw.web.routes.metrics import metrics_bp
 from braw.web.routes.notifications import notifications_bp
 from braw.web.routes.panel import panel_bp
+from braw.web.routes.terminal import register_terminal_ws, terminal_bp
 
 
 def create_app(
@@ -79,6 +82,10 @@ def create_app(
     job_manager.recover_stale_jobs()
 
     pihole = pihole_client or PiholeClient(dry_run=effective_dry_run)
+    terminal_manager = TerminalSessionManager(
+        dry_run=effective_dry_run,
+        dry_run_verifier=lambda pw: verify_login(resolved_paths, pw),
+    )
 
     app = Flask(
         __name__,
@@ -94,8 +101,10 @@ def create_app(
         BRAW_JOBS=job_manager,
         BRAW_PIHOLE=pihole,
         BRAW_TRAFFIC_TRACKER=TrafficTracker(),
+        BRAW_TERMINAL=terminal_manager,
         BRAW_DRY_RUN=effective_dry_run,
     )
+    sock = Sock(app)
 
     @app.before_request
     def protect_post_requests() -> None:
@@ -125,6 +134,8 @@ def create_app(
     app.register_blueprint(metrics_bp)
     app.register_blueprint(notifications_bp)
     app.register_blueprint(faq_bp)
+    app.register_blueprint(terminal_bp)
+    register_terminal_ws(sock, app)
 
     @app.route("/login", methods=["GET", "POST"])
     def login() -> Any:
@@ -147,6 +158,9 @@ def create_app(
 
     @app.post("/logout")
     def logout() -> Any:
+        current_user = session.get("username")
+        if current_user:
+            terminal_manager.close_user_sessions(str(current_user))
         session.clear()
         flash("You have been signed out.", "info")
         return redirect(url_for("login"))

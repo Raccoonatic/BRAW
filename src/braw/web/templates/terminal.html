@@ -1,0 +1,108 @@
+<!-- ********************************************************************** -->
+<!--                                                                        -->
+<!--                                                 ▒▓              ▓▒     -->
+<!-- terminal.html                                  ▒▒ ▓▓▓        ▓▓▓ ▒▒    -->
+<!--                                                ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒    -->
+<!-- By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█     -->
+<!--                                                 ███████░░░░███████     -->
+<!-- Created: 2026/12/23 23:17:31 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░    -->
+<!-- Updated: 2026/12/23 23:17:39 by Mapache            ▒ ░██  ██░ ▒        -->
+<!--                                                       ██████           -->
+<!--                                                                        -->
+<!-- ********************************************************************** -->
+
+{% extends "base.html" %}
+{% block title %}BRAW — Administration Terminal{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/xterm.css') }}">
+
+{% if not unlocked %}
+<section class="terminal-gate-wrap">
+  <div class="glass-card terminal-gate-card">
+    <div class="row-between" style="margin-bottom:0.75rem;">
+      <span class="pill pill-warning"><span class="pill-dot"></span>Layer 2 Verification Required</span>
+      <span class="muted mono" style="font-size:0.8rem;">10m Idle Auto-Lock</span>
+    </div>
+
+    <h1 style="margin:0 0 0.35rem; font-size:1.45rem;">Unlock Raspberry Pi Terminal</h1>
+    <p class="muted" style="margin:0 0 1rem;">
+      Re-enter your Raspberry Pi account credentials to start a local SSH shell
+      (<strong>Oh My Zsh</strong> on Pi{{ " — simulated sandbox in DRY-RUN mode" if dry_run_mode else "" }}).
+      Direct <code>root</code> login is blocked, and <code>sudo</code> always prompts for your password.
+    </p>
+
+    <form method="post" action="{{ url_for('terminal.unlock') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <label class="muted" for="linux_username" style="display:block; font-size:0.84rem;">Linux Username</label>
+      <input
+        id="linux_username"
+        class="braw-input mono"
+        type="text"
+        name="linux_username"
+        value="{{ linux_user }}"
+        autocomplete="username"
+        required
+      >
+
+      <label class="muted" for="linux_password" style="display:block; font-size:0.84rem;">Linux Password</label>
+      <input
+        id="linux_password"
+        class="braw-input"
+        type="password"
+        name="linux_password"
+        placeholder="Re-enter your Raspberry Pi password"
+        autocomplete="current-password"
+        required
+        autofocus
+      >
+
+      <button type="submit" class="btn btn-primary" style="width:100%; margin-top:0.35rem;">
+        Unlock Terminal Session
+      </button>
+    </form>
+  </div>
+</section>
+
+{% else %}
+<div class="stack">
+  <section class="glass-card terminal-shell-card">
+    <div class="row-between" style="margin-bottom:0.85rem;">
+      <div class="row">
+        <span id="term-status-pill" class="pill pill-success">
+          <span class="pill-dot"></span>Connected as <span class="mono">{{ linux_user }}</span>
+        </span>
+        <span class="pill pill-muted mono" id="term-idle-badge" title="Session locks automatically after inactivity">
+          Idle lock: 10:00
+        </span>
+      </div>
+
+      <form method="post" action="{{ url_for('terminal.disconnect') }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-danger btn-sm">Lock &amp; Disconnect</button>
+      </form>
+    </div>
+
+    <div
+      id="braw-terminal-viewport"
+      class="terminal-viewport"
+      data-ticket="{{ ticket }}"
+      data-idle-seconds="{{ idle_timeout_seconds }}"
+    ></div>
+
+    <p class="muted" style="margin:0.75rem 0 0; font-size:0.82rem;">
+      Tip: Navigating away, refreshing, signing out, or leaving this terminal idle for 10 minutes automatically disconnects the SSH session.
+    </p>
+  </section>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if unlocked %}
+<script src="{{ url_for('static', filename='vendor/xterm.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/xterm-addon-fit.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/terminal.js') }}" defer></script>
+{% endif %}
+{% endblock %}
