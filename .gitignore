@@ -1,0 +1,23 @@
+# Python artifacts & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+
+# Local development data & secrets (never commit!)
+.env
+.dev-data/
+.braw-tools/
+*.db
+*.db-shm
+*.db-wal
+
+# OS / Editor clutter
+.DS_Store
+.vscode/
+.idea/
