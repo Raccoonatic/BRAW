@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:13:13 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 19:51:12 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/23 20:53:38 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -21,11 +21,18 @@ import sys
 from pathlib import Path
 
 from braw import __version__
+from braw.core.network import (
+    NetworkSnapshot,
+    discover_network,
+    save_network_snapshot,
+)
 from braw.core.system import (
     InspectionReport,
     collect_inspection_report,
     save_inspection_snapshots,
 )
+from braw.routers.base import RouterAssessment
+from braw.routers.manual import assess_router, save_router_assessment
 
 STATUS_BADGES = {
     "Working": "[WORKING]",
@@ -69,6 +76,69 @@ def format_human_report(report: InspectionReport) -> str:
     return "\n".join(lines)
 
 
+def format_network_report(snapshot: NetworkSnapshot) -> str:
+    """Render network discovery details in clean, beginner-friendly terminal text."""
+    ip_mode = "DHCP (router-assigned)" if snapshot.ipv4_is_dhcp else "Static / Manual"
+    if snapshot.ipv4_is_dhcp is None:
+        ip_mode = "Unknown"
+
+    speed = f"{snapshot.link_speed_mbps} Mbps" if snapshot.link_speed_mbps else "Not reported (normal on Wi-Fi)"
+    v4_dns = ", ".join(snapshot.ipv4_dns_servers) or "None detected"
+    v6_dns = ", ".join(snapshot.ipv6_dns_servers) or "None detected"
+
+    lines = [
+        f"BRAW Network Discovery v{__version__}",
+        "=" * 54,
+        f"Active Interface : {snapshot.active_interface or 'None'} ({snapshot.interface_kind})",
+        f"MAC Address      : {snapshot.mac_address or 'Unknown'}",
+        f"IPv4 Address     : {snapshot.ipv4_address or 'None'} ({ip_mode})",
+        f"Subnet           : {snapshot.ipv4_subnet or 'Unknown'}",
+        f"Default Gateway  : {snapshot.gateway_ip or 'None'} (reachable: {'Yes' if snapshot.gateway_reachable else 'No'})",
+        f"Link Speed       : {speed}",
+        f"IPv4 DNS Servers : {v4_dns}",
+        f"IPv6 DNS Servers : {v6_dns}",
+    ]
+    if snapshot.ipv6_dns_detected:
+        lines.append("")
+        lines.append("[ATTENTION] IPv6 DNS server detected — devices may bypass Pi-hole if IPv6 DNS is not handled.")
+    return "\n".join(lines)
+
+
+def format_router_report(assessment: RouterAssessment) -> str:
+    """Render router discovery status and guided manual steps cleanly."""
+    r = assessment.router
+    protocols = ", ".join(r.detected_protocols) or "None detected"
+
+    lines = [
+        f"BRAW Router Assistant v{__version__}",
+        "=" * 54,
+        f"Support Level    : {assessment.support_level} ({assessment.adapter_name})",
+        f"Gateway IP       : {r.gateway_ip or 'Unknown'}",
+        f"Router MAC       : {r.mac_address or 'Unknown'}",
+        f"Manufacturer     : {r.manufacturer}",
+        f"Admin URL        : {r.admin_url or 'Unknown'}",
+        f"Open Protocols   : {protocols}",
+        "",
+        f"Task 1 — DHCP Reservation : [{assessment.dhcp_reservation.status.upper()}]",
+        f"  {assessment.dhcp_reservation.summary}",
+        f"Task 2 — DNS Distribution : [{assessment.dns_distribution.status.upper()}]",
+        f"  {assessment.dns_distribution.summary}",
+    ]
+
+    if assessment.warnings:
+        lines.extend(["", "Warnings:"])
+        for warning in assessment.warnings:
+            lines.append(f"  ! {warning}")
+
+    if assessment.manual_steps:
+        lines.extend(["", "Next Manual Steps:"])
+        for step in assessment.manual_steps:
+            lines.append(f"  {step.step_number}. {step.title}")
+            lines.append(f"     {step.instruction}")
+
+    return "\n".join(lines)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="braw",
@@ -99,6 +169,48 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional directory to save hardware.json and operating-system.json snapshots.",
     )
 
+    network_parser = subparsers.add_parser(
+        "network",
+        help="Discover active interface, IP, subnet, gateway, MAC, link speed, and DNS.",
+    )
+    network_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output network discovery details as JSON.",
+    )
+    network_parser.add_argument(
+        "--no-ping",
+        action="store_true",
+        help="Skip the gateway ping reachability check.",
+    )
+    network_parser.add_argument(
+        "--save-dir",
+        type=Path,
+        default=None,
+        help="Optional directory to save network.json snapshot.",
+    )
+
+    router_parser = subparsers.add_parser(
+        "router",
+        help="Identify your gateway router and show DHCP/DNS configuration guidance.",
+    )
+    router_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output router assessment as JSON.",
+    )
+    router_parser.add_argument(
+        "--no-probe",
+        action="store_true",
+        help="Skip read-only management port probing on the router.",
+    )
+    router_parser.add_argument(
+        "--save-dir",
+        type=Path,
+        default=None,
+        help="Optional directory to save router.json.",
+    )
+
     return parser
 
 
@@ -120,6 +232,37 @@ def main(argv: list[str] | None = None) -> int:
             print(format_human_report(report))
 
         return 0 if report.overall_status != "Unsupported" else 2
+
+    if args.command == "network":
+        snapshot = discover_network(check_gateway=not args.no_ping)
+
+        if args.save_dir is not None:
+            net_path = save_network_snapshot(snapshot, args.save_dir)
+            if not args.json:
+                print(f"Saved snapshot: {net_path}\n")
+
+        if args.json:
+            print(json.dumps(snapshot.to_dict(), indent=2))
+        else:
+            print(format_network_report(snapshot))
+
+        return 0 if snapshot.active_interface else 1
+
+    if args.command == "router":
+        network_snap = discover_network(check_gateway=True)
+        assessment = assess_router(network_snap, probe_ports=not args.no_probe)
+
+        if args.save_dir is not None:
+            router_path = save_router_assessment(assessment, args.save_dir)
+            if not args.json:
+                print(f"Saved router assessment: {router_path}\n")
+
+        if args.json:
+            print(json.dumps(assessment.to_dict(), indent=2))
+        else:
+            print(format_router_report(assessment))
+
+        return 0
 
     return 1
 
