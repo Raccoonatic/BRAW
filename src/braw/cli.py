@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:13:13 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 20:53:38 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/23 21:16:23 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -26,6 +26,15 @@ from braw.core.network import (
     discover_network,
     save_network_snapshot,
 )
+from braw.core.diagnostics import (
+    export_diagnostic_report,
+    format_diagnostic_report,
+    run_diagnostics,
+)
+from braw.core.installer import run_pihole_installation
+from braw.core.paths import get_paths
+from braw.core.pihole_client import PiholeClient
+from braw.core.storage import BrawStore
 from braw.core.system import (
     InspectionReport,
     collect_inspection_report,
@@ -211,6 +220,43 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional directory to save router.json.",
     )
 
+    install_parser = subparsers.add_parser(
+        "install",
+        help="Run the idempotent Pi-hole installation workflow (supports --dry-run).",
+    )
+    install_parser.add_argument(
+        "--upstream",
+        choices=("cloudflare", "google", "quad9"),
+        default="cloudflare",
+        help="Public upstream DNS provider to configure (default: cloudflare).",
+    )
+    install_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview every installation step without modifying the system.",
+    )
+    install_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output the installation report as JSON.",
+    )
+
+    diag_parser = subparsers.add_parser(
+        "diagnose",
+        help="Run end-to-end diagnostics and optionally export a sanitized support report.",
+    )
+    diag_parser.add_argument(
+        "--export",
+        type=Path,
+        default=None,
+        help="Optional file path to save diagnostic-report.txt.",
+    )
+    diag_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output diagnostics as JSON.",
+    )
+
     return parser
 
 
@@ -263,6 +309,40 @@ def main(argv: list[str] | None = None) -> int:
             print(format_router_report(assessment))
 
         return 0
+
+    if args.command == "install":
+        paths = get_paths()
+        paths.ensure_dirs()
+        store = BrawStore(paths.db_path)
+        client = PiholeClient(dry_run=args.dry_run)
+        report = run_pihole_installation(
+            paths,
+            store,
+            client,
+            upstream_preset=args.upstream,
+            dry_run=args.dry_run,
+        )
+        if args.json:
+            print(json.dumps(report.to_dict(), indent=2))
+        else:
+            mode_label = " (DRY-RUN)" if report.dry_run else ""
+            print(f"BRAW Pi-hole Installation{mode_label} — {report.overall_status}")
+            print("=" * 54)
+            for item in report.steps:
+                print(f"  [{item.status.upper():<15}] {item.step}: {item.detail}")
+        return 0 if report.overall_status != "Failed" else 1
+
+    if args.command == "diagnose":
+        diag = run_diagnostics()
+        if args.export is not None:
+            saved = export_diagnostic_report(diag, args.export)
+            if not args.json:
+                print(f"Exported sanitized report to: {saved}\n")
+        if args.json:
+            print(json.dumps(diag.to_dict(), indent=2))
+        else:
+            print(format_diagnostic_report(diag))
+        return 0 if diag.overall_status != "Failed" else 1
 
     return 1
 

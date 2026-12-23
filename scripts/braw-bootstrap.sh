@@ -7,7 +7,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:56:51 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 20:12:35 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/23 21:14:53 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -119,6 +119,14 @@ python3 -m venv "${APP_DIR}/.venv"
 
 chown -R root:braw "${APP_DIR}"
 chmod -R g+rX "${APP_DIR}"
+chmod 750 "${APP_DIR}/scripts/braw-priv-helper.sh"
+
+# Grant the restricted braw service user permission to run ONLY our whitelisted helper.
+cat >/etc/sudoers.d/braw-helper <<EOF
+braw ALL=(root) NOPASSWD: ${APP_DIR}/scripts/braw-priv-helper.sh
+EOF
+chmod 440 /etc/sudoers.d/braw-helper
+visudo -cf /etc/sudoers.d/braw-helper
 
 # 6. Register systemd service so BRAW auto-starts on every boot.
 write_status "Registering BRAW background service" 90
