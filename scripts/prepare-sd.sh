@@ -7,16 +7,18 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:55:26 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 20:12:35 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/24 11:57:40 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
 
+#!/usr/bin/env bash
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TOOLS_DIR="${REPO_ROOT}/.braw-tools"
 IMAGER_FILE="${TOOLS_DIR}/rpi-imager.AppImage"
+IMAGER_MARKER="${TOOLS_DIR}/.imager-ready"
 
 print_imager_instructions() {
   cat <<'EOF'
@@ -61,47 +63,197 @@ print_final_instructions() {
 EOF
 }
 
-download_and_run_imager() {
+apt_pkg_installed() {
+  dpkg -s "$1" >/dev/null 2>&1
+}
+
+apt_pkg_available() {
+  apt-cache show "$1" >/dev/null 2>&1
+}
+
+# Install any missing base or Qt6 desktop libraries upfront on Debian/Ubuntu PCs.
+ensure_linux_deps() {
+  if ! command -v apt-get >/dev/null 2>&1 || ! command -v dpkg >/dev/null 2>&1; then
+    return 0
+  fi
+
+  local candidates=(
+    curl
+    python3
+    openssl
+    libxcb-cursor0
+    libxcb-icccm4
+    libxcb-keysyms1
+    libxcb-shape0
+    libxcb-xinerama0
+    libxkbcommon-x11-0
+    libegl1
+    libopengl0
+  )
+
+  local missing=()
+  local pkg
+  for pkg in "${candidates[@]}"; do
+    if ! apt_pkg_installed "${pkg}"; then
+      missing+=("${pkg}")
+    fi
+  done
+
+  # AppImages require FUSE2 (named libfuse2t64 on Ubuntu 24.04+/26.04, libfuse2 on older).
+  if ! apt_pkg_installed libfuse2t64 && ! apt_pkg_installed libfuse2; then
+    if apt_pkg_available libfuse2t64; then
+      missing+=(libfuse2t64)
+    elif apt_pkg_available libfuse2; then
+      missing+=(libfuse2)
+    fi
+  fi
+
+  if [[ "${#missing[@]}" -eq 0 ]]; then
+    return 0
+  fi
+
+  echo "Installing required Linux dependencies: ${missing[*]}"
+  sudo apt-get update -y
+
+  # Filter to packages present in this distro's apt catalog so apt-get never aborts.
+  local installable=()
+  for pkg in "${missing[@]}"; do
+    if apt_pkg_available "${pkg}"; then
+      installable+=("${pkg}")
+    fi
+  done
+
+  if [[ "${#installable[@]}" -gt 0 ]]; then
+    sudo apt-get install -y "${installable[@]}"
+  fi
+}
+
+download_appimage_if_needed() {
   mkdir -p "${TOOLS_DIR}"
-  local arch
-  arch="$(uname -m)"
-  if [[ "${arch}" != "x86_64" ]]; then
-    echo "Auto-download supports x86_64 Linux PCs (detected: ${arch})."
-    echo "Install Raspberry Pi Imager with: sudo apt install rpi-imager"
-    exit 1
+  if [[ -f "${IMAGER_FILE}" ]]; then
+    return 0
+  fi
+  if [[ "$(uname -m)" != "x86_64" ]]; then
+    return 1
   fi
 
   local url="https://downloads.raspberrypi.com/imager/imager_latest_amd64.AppImage"
   echo "Downloading Raspberry Pi Imager to ${IMAGER_FILE}..."
   curl -fL "${url}" -o "${IMAGER_FILE}"
   chmod +x "${IMAGER_FILE}"
+}
 
+run_native_imager() {
+  local bin_path="$1"
+  # Native rpi-imager elevates via polkit when writing; fallback to sudo if needed.
+  if "${bin_path}"; then
+    return 0
+  fi
+  sudo "${bin_path}"
+}
+
+launch_imager() {
+  mkdir -p "${TOOLS_DIR}"
+  ensure_linux_deps
   print_imager_instructions
-  echo "Launching Raspberry Pi Imager (enter your PC password if prompted)..."
-  sudo "${IMAGER_FILE}" || true
+
+  # Fast path: if native rpi-imager is already installed, prefer it directly.
+  if command -v rpi-imager >/dev/null 2>&1; then
+    echo "Launching installed Raspberry Pi Imager..."
+    if run_native_imager "$(command -v rpi-imager)"; then
+      touch "${IMAGER_MARKER}"
+      return 0
+    fi
+    echo "Installed rpi-imager did not start cleanly — trying fallback options..."
+  fi
+
+  # AppImage cascade (x86_64 PCs)
+  if download_appimage_if_needed; then
+    local uid_runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+    # Option A: Native Wayland (avoids Qt6 XCB issues on Ubuntu GNOME/Wayland)
+    if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+      echo "Trying Option A: Raspberry Pi Imager (Wayland)..."
+      if sudo env -u DISPLAY WAYLAND_DISPLAY="${WAYLAND_DISPLAY}" XDG_RUNTIME_DIR="${uid_runtime}" QT_QPA_PLATFORM=wayland "${IMAGER_FILE}"; then
+        touch "${IMAGER_MARKER}"
+        return 0
+      fi
+      echo "Option A did not start cleanly — trying Option B..."
+    fi
+
+    # Option B: X11 / XCB with all Qt6 XCB dependencies installed
+    echo "Trying Option B: Raspberry Pi Imager (X11/XCB)..."
+    if sudo env QT_QPA_PLATFORM=xcb "${IMAGER_FILE}"; then
+      touch "${IMAGER_MARKER}"
+      return 0
+    fi
+    echo "Option B did not start cleanly — trying Option C..."
+
+    # Option C: AppImage extract-and-run (works even without FUSE)
+    echo "Trying Option C: Raspberry Pi Imager (no-FUSE extract mode)..."
+    if sudo env APPIMAGE_EXTRACT_AND_RUN=1 "${IMAGER_FILE}"; then
+      touch "${IMAGER_MARKER}"
+      return 0
+    fi
+    echo "AppImage options failed — installing native Raspberry Pi Imager instead..."
+  fi
+
+  # Option D: Native OS package via apt (linked directly to this PC's Qt libraries)
+  if command -v apt-get >/dev/null 2>&1 && apt_pkg_available rpi-imager; then
+    echo "Trying Option D: Installing native rpi-imager via apt..."
+    if sudo apt-get update -y && sudo apt-get install -y rpi-imager; then
+      if run_native_imager "$(command -v rpi-imager)"; then
+        touch "${IMAGER_MARKER}"
+        return 0
+      fi
+    fi
+    echo "Option D did not start cleanly — trying Option E..."
+  fi
+
+  # Option E: Snap package fallback
+  if command -v snap >/dev/null 2>&1; then
+    echo "Trying Option E: Installing rpi-imager via snap..."
+    if sudo snap install rpi-imager; then
+      if run_native_imager /snap/bin/rpi-imager; then
+        touch "${IMAGER_MARKER}"
+        return 0
+      fi
+    fi
+  fi
 
   echo ""
-  echo "Once flashing finishes, unplug your microSD card, plug it back in,"
-  echo "and run ./scripts/prepare-sd.sh again to install the BRAW setup files."
+  echo "ERROR: Could not launch Raspberry Pi Imager automatically on this system." >&2
+  echo "Please install Raspberry Pi Imager manually from https://www.raspberrypi.com/software/," >&2
+  echo "flash 'Raspberry Pi OS Lite (64-bit)' (skipping OS customisation), re-plug your SD card," >&2
+  echo "and run ./scripts/prepare-sd.sh again." >&2
+  return 1
 }
 
 echo "=== BRAW MicroSD Preparation Tool (Linux) ==="
 
-if [[ ! -f "${IMAGER_FILE}" ]]; then
-  download_and_run_imager
-  exit 0
-fi
-
-read -r -p "Raspberry Pi Imager is already downloaded. Have you run the installer, unplugged, and plugged the SD card back in? (y/n): " answer
-if [[ "${answer,,}" != "y" ]]; then
-  print_imager_instructions
-  read -r -p "Would you like to launch Raspberry Pi Imager now? (y/n): " launch_now
-  if [[ "${launch_now,,}" == "y" ]]; then
-    sudo "${IMAGER_FILE}" || true
+if [[ ! -f "${IMAGER_FILE}" && ! -f "${IMAGER_MARKER}" ]]; then
+  if launch_imager; then
+    echo ""
+    echo "Once flashing finishes, unplug your microSD card, plug it back in,"
+    echo "and run ./scripts/prepare-sd.sh again to install the BRAW setup files."
+  else
+    exit 1
   fi
   exit 0
 fi
 
+read -r -p "Have you already flashed the SD card, unplugged it, and plugged it back in? (y/n): " answer
+if [[ "${answer,,}" != "y" ]]; then
+  read -r -p "Would you like to launch Raspberry Pi Imager now? (y/n): " launch_now
+  if [[ "${launch_now,,}" == "y" ]]; then
+    launch_imager
+  else
+    print_imager_instructions
+  fi
+  exit 0
+fi
+
+ensure_linux_deps
 PYTHONPATH="${REPO_ROOT}/src" python3 -m braw.provisioning.wizard
 sync
 print_final_instructions
