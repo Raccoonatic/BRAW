@@ -7,7 +7,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:56:51 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/24 11:24:17 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/24 20:02:43 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -113,6 +113,7 @@ cp -a "${SETUP_DIR}/repo/." "${APP_DIR}/"
 python3 -m venv "${APP_DIR}/.venv"
 "${APP_DIR}/.venv/bin/pip" install --upgrade pip
 "${APP_DIR}/.venv/bin/pip" install -e "${APP_DIR}"
+ln -sf "${APP_DIR}/.venv/bin/braw" /usr/local/bin/braw
 
 # Copy ONLY the three approved brand logos from .assets/ into web static/img/.
 "${APP_DIR}/.venv/bin/python" -c \

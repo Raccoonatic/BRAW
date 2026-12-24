@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:12:16 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 19:51:06 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/24 21:20:42 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -70,6 +70,7 @@ class OperatingSystemInfo:
     pihole_installed: bool
     port_53_in_use: bool
     port_8085_in_use: bool
+    braw_service_active: bool = False
 
 
 @dataclass(frozen=True)
@@ -248,6 +249,22 @@ def detect_pihole_installed() -> bool:
     return shutil.which("pihole") is not None or Path("/etc/pihole").is_dir()
 
 
+def detect_braw_service_active() -> bool:
+    """Return True if BRAW's own systemd service is currently active."""
+    if not shutil.which("systemctl"):
+        return False
+    try:
+        result = subprocess.run(
+            ["systemctl", "is-active", "--quiet", "braw.service"],
+            capture_output=True,
+            timeout=3,
+            check=False,
+        )
+        return result.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def evaluate_compatibility(
     hardware: HardwareInfo,
     os_info: OperatingSystemInfo,
@@ -401,7 +418,16 @@ def evaluate_compatibility(
         )
 
     # 6. BRAW Dashboard Port 8085
-    if os_info.port_8085_in_use:
+    if os_info.port_8085_in_use and os_info.braw_service_active:
+        checks.append(
+            CompatibilityCheck(
+                name="Dashboard Port 8085",
+                status="Working",
+                summary="Port 8085 active (BRAW dashboard running)",
+                detail="BRAW's local web dashboard is currently serving on port 8085.",
+            )
+        )
+    elif os_info.port_8085_in_use:
         checks.append(
             CompatibilityCheck(
                 name="Dashboard Port 8085",
@@ -506,6 +532,7 @@ def collect_inspection_report(check_network: bool = True) -> InspectionReport:
         pihole_installed=detect_pihole_installed(),
         port_53_in_use=53 in listening_ports,
         port_8085_in_use=8085 in listening_ports,
+        braw_service_active=detect_braw_service_active(),
     )
 
     overall_status, checks = evaluate_compatibility(hardware, os_info)

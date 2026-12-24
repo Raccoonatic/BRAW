@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 22:05:54 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 22:06:44 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/24 22:15:34 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -28,7 +28,7 @@ from flask import (
     url_for,
 )
 
-from braw.core.installer import run_pihole_installation
+from braw.core.installer import run_pihole_installation, verify_local_dns_resolution
 from braw.core.jobs import ActionLockedError, JobContext, JobManager
 from braw.core.network import discover_network
 from braw.core.paths import BrawPaths
@@ -70,12 +70,88 @@ def home() -> Any:
     return _render_control_panel()
 
 
+def _build_tutorial_state(
+    store: BrawStore,
+    pihole: PiholeClient,
+    inspection: Any,
+    network: Any,
+    router_assessment: Any,
+) -> dict[str, Any]:
+    """Compute ordered completed / active / upcoming cards for the guided setup tutorial."""
+    setup_complete = bool(store.get_state("setup_complete", False))
+    pihole_ready = bool(store.get_state("tutorial_step_2", False)) or pihole.is_installed()
+    pi_ready = bool(store.get_state("tutorial_step_1", False)) or pihole_ready or setup_complete
+    dhcp_done = bool(store.get_state("tutorial_step_3", False)) or setup_complete
+    dns_done = bool(store.get_state("tutorial_step_4", False)) or setup_complete
+
+    upstream_key = str(store.get_state("upstream_dns", "cloudflare"))
+    upstream_label = UPSTREAM_PRESETS[upstream_key].label if upstream_key in UPSTREAM_PRESETS else upstream_key
+
+    steps = [
+        {
+            "number": 1,
+            "key": "pi",
+            "title": "Check Your Raspberry Pi",
+            "done": pi_ready,
+            "summary": f"{inspection.hardware.model} • Ready",
+        },
+        {
+            "number": 2,
+            "key": "pihole",
+            "title": "Install Pi-hole Ad-Blocker",
+            "done": pihole_ready,
+            "summary": f"Pi-hole active • Upstream: {upstream_label}",
+        },
+        {
+            "number": 3,
+            "key": "dhcp",
+            "title": "Keep Your Pi's IP Permanent",
+            "done": dhcp_done,
+            "summary": f"Pi IP {network.ipv4_address or 'detected'} confirmed",
+        },
+        {
+            "number": 4,
+            "key": "dns",
+            "title": "Point Your Network to Pi-hole",
+            "done": dns_done,
+            "summary": (
+                f"Router DNS pointed to {network.ipv4_address}"
+                if router_assessment.dns_distribution.status == "Working"
+                else "Network setup completed"
+            ),
+        },
+    ]
+
+    active_number = next((s["number"] for s in steps if not s["done"]), 5)
+    return {
+        "steps": steps,
+        "completed": [s for s in steps if s["number"] < active_number],
+        "active_number": active_number,
+        "upcoming": [s for s in steps if s["number"] > active_number],
+        "all_complete": active_number == 5,
+    }
+
+
+def _verify_response(ok: bool, message: str, *, all_complete: bool = False) -> Any:
+    """Return JSON for smooth tutorial JS transitions, or redirect for plain form posts."""
+    wants_json = (
+        request.headers.get("X-Requested-With") == "fetch"
+        or "application/json" in request.headers.get("Accept", "")
+    )
+    if wants_json:
+        return jsonify({"ok": ok, "message": message, "all_complete": all_complete})
+
+    flash(message, "success" if ok else "warning")
+    return redirect(url_for("panel.home") if all_complete else url_for("panel.home", view="setup"))
+
+
 def _render_next_steps() -> Any:
     _, store, _, pihole = _services()
     inspection = collect_inspection_report(check_network=True)
     network = discover_network(check_gateway=True)
-    router_assessment = assess_router(network, probe_ports=False)
+    router_assessment = assess_router(network, probe_ports=True)
     selected_upstream = str(store.get_state("upstream_dns", "cloudflare"))
+    tutorial = _build_tutorial_state(store, pihole, inspection, network, router_assessment)
 
     return render_template(
         "next_steps.html",
@@ -85,6 +161,7 @@ def _render_next_steps() -> Any:
         presets=UPSTREAM_PRESETS.values(),
         selected_upstream=selected_upstream,
         pihole_already_installed=pihole.is_installed(),
+        tutorial=tutorial,
     )
 
 
@@ -101,6 +178,107 @@ def _render_control_panel() -> Any:
         router_assessment=router_assessment,
         network=network,
     )
+
+
+@panel_bp.post("/setup/verify/pi")
+@login_required
+def verify_pi_step() -> Any:
+    """Step 1 test: verify Raspberry Pi hardware, OS, and outbound internet."""
+    _, store, _, _ = _services()
+    dry_run = bool(current_app.config.get("BRAW_DRY_RUN", False))
+    inspection = collect_inspection_report(check_network=True)
+
+    if inspection.overall_status == "Unsupported":
+        return _verify_response(
+            False,
+            "This hardware or OS is marked Unsupported. Open Notice -> Diagnostics for exact details.",
+        )
+
+    if not dry_run and not inspection.operating_system.internet_reachable:
+        return _verify_response(
+            False,
+            "Your Raspberry Pi cannot reach the internet yet. Check its Ethernet or Wi-Fi connection and test again.",
+        )
+
+    store.set_state("tutorial_step_1", True)
+    return _verify_response(True, "Raspberry Pi verified and ready for Pi-hole!")
+
+
+@panel_bp.post("/setup/verify/pihole")
+@login_required
+def verify_pihole_step() -> Any:
+    """Step 2 test: verify Pi-hole is installed and actively answering local DNS lookups."""
+    _, store, _, pihole = _services()
+    dry_run = bool(current_app.config.get("BRAW_DRY_RUN", False))
+
+    if dry_run:
+        store.set_state("tutorial_step_1", True)
+        store.set_state("tutorial_step_2", True)
+        return _verify_response(True, "[DRY-RUN] Pi-hole DNS check passed!")
+
+    if not pihole.is_installed():
+        return _verify_response(False, "Pi-hole is not installed yet. Click 'Install Pi-hole' first.")
+
+    if not verify_local_dns_resolution():
+        return _verify_response(
+            False,
+            "Pi-hole is installed, but local DNS resolution did not reply yet. Wait 10 seconds and test again.",
+        )
+
+    store.set_state("tutorial_step_1", True)
+    store.set_state("tutorial_step_2", True)
+    return _verify_response(True, "Pi-hole is installed and resolving DNS cleanly!")
+
+
+@panel_bp.post("/setup/verify/dhcp")
+@login_required
+def verify_dhcp_step() -> Any:
+    """Step 3 test: confirm the Pi has a live LAN IP and gateway reachability after DHCP reservation."""
+    _, store, _, _ = _services()
+    dry_run = bool(current_app.config.get("BRAW_DRY_RUN", False))
+    network = discover_network(check_gateway=True)
+
+    if not dry_run and not network.ipv4_address:
+        return _verify_response(
+            False,
+            "No local IPv4 address detected on the Pi. Reconnect Ethernet or Wi-Fi and try again.",
+        )
+
+    store.set_state("tutorial_step_3", True)
+    return _verify_response(True, f"Connection confirmed at {network.ipv4_address or 'sandbox IP'}!")
+
+
+@panel_bp.post("/setup/verify/dns")
+@login_required
+def verify_dns_step() -> Any:
+    """Step 4 test: verify network traffic is reaching Pi-hole (or allow completing on locked ISP routers)."""
+    _, store, _, pihole = _services()
+    dry_run = bool(current_app.config.get("BRAW_DRY_RUN", False))
+    allow_skip = request.form.get("skip_dns", "").strip() == "1"
+
+    if not dry_run and not allow_skip:
+        network = discover_network(check_gateway=True)
+        summary = pihole.get_summary_metrics()
+        pi_ip = network.ipv4_address or ""
+        dns_points_to_pi = bool(pi_ip and pi_ip in network.dns_servers)
+        has_live_queries = summary.active_clients_24h > 0 or summary.total_queries_24h > 0
+
+        if not (dns_points_to_pi or has_live_queries):
+            return _verify_response(
+                False,
+                (
+                    f"Pi-hole hasn't seen queries from your devices yet. After setting Primary DNS to "
+                    f"{pi_ip or 'your Pi IP'}, toggle Wi-Fi off and back on on your phone, visit any webpage, "
+                    "and test again — or finish setup below if your ISP router locks DNS."
+                ),
+            )
+
+    store.set_state("tutorial_step_1", True)
+    store.set_state("tutorial_step_2", True)
+    store.set_state("tutorial_step_3", True)
+    store.set_state("tutorial_step_4", True)
+    store.set_state("setup_complete", True)
+    return _verify_response(True, "Setup complete! Welcome to BRAW.", all_complete=True)
 
 
 @panel_bp.post("/setup/install")
@@ -123,9 +301,14 @@ def start_install() -> Any:
             upstream_preset=upstream,
             dry_run=dry_run,
             job_ctx=ctx,
+            mark_setup_complete=False,
         )
         if report.overall_status == "Failed":
-            raise RuntimeError("Pi-hole installation halted. Inspect Notifications for details.")
+            failed = next((s for s in report.steps if s.status == "Failed"), None)
+            detail = f"{failed.step}: {failed.detail}" if failed else "Inspect Notice for details."
+            raise RuntimeError(f"Pi-hole installation halted — {detail}")
+        store.set_state("tutorial_step_1", True)
+        store.set_state("tutorial_step_2", True)
 
     try:
         jobs.start_job(

@@ -5,8 +5,8 @@
 <!--                                                ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒    -->
 <!-- By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█     -->
 <!--                                                 ███████░░░░███████     -->
-<!-- Created: 2026/12/23 22:06:55 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░    -->
-<!-- Updated: 2026/12/23 22:07:05 by Mapache            ▒ ░██  ██░ ▒        -->
+<!-- Created: 2026/12/24 22:19:26 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░    -->
+<!-- Updated: 2026/12/24 22:19:36 by Mapache            ▒ ░██  ██░ ▒        -->
 <!--                                                       ██████           -->
 <!--                                                                        -->
 <!-- ********************************************************************** -->
@@ -14,106 +14,221 @@
 {% extends "base.html" %}
 {% block title %}BRAW — Next Steps{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tutorial.css') }}">
+{% endblock %}
+
 {% block content %}
-<div class="stack">
-  <section class="glass-card">
-    <div class="row-between">
-      <div>
-        <h1 style="margin:0 0 0.3rem;">Next Steps — Set Up Pi-hole</h1>
-        <p class="muted" style="margin:0;">
-          Review your Raspberry Pi environment, pick an upstream DNS resolver, and launch installation.
-        </p>
+<div id="tutorial-shell" class="tutorial-shell" data-csrf="{{ csrf_token }}">
+  <header class="tutorial-header">
+    <h1>Next Steps — Set Up Pi-hole</h1>
+    <p class="muted">
+      {% if tutorial.all_complete %}
+        Every setup goal is complete.
+      {% else %}
+        Step {{ tutorial.active_number }} of 4 — complete one quick goal at a time.
+      {% endif %}
+    </p>
+  </header>
+
+  <!-- Completed Steps (Compact Green Bars at the Top) -->
+  <div id="tutorial-done-stack" class="tutorial-done-stack">
+    {% for step in tutorial.completed %}
+    <div class="step-done">
+      <div class="step-done-left">
+        <span class="step-check-badge">✓</span>
+        <span class="step-done-title">{{ step.number }}. {{ step.title }}</span>
       </div>
-      <a class="btn btn-ghost" href="{{ url_for('panel.home', view='panel') }}">Preview Control Panel →</a>
+      <span class="step-done-summary mono">{{ step.summary }}</span>
     </div>
-  </section>
-
-  <div class="grid-2">
-    <section class="glass-card">
-      <div class="row-between" style="margin-bottom:0.8rem;">
-        <h2 style="margin:0; font-size:1.15rem;">1. Hardware & OS Check</h2>
-        <span class="pill {% if inspection.overall_status == 'Working' %}pill-success{% elif inspection.overall_status == 'Unsupported' %}pill-danger{% else %}pill-warning{% endif %}">
-          <span class="pill-dot"></span>{{ inspection.overall_status }}
-        </span>
-      </div>
-      <p class="muted" style="margin:0 0 0.85rem;">
-        <strong>{{ inspection.hardware.model }}</strong> • <span class="mono">{{ inspection.hardware.architecture }}</span><br>
-        {{ inspection.operating_system.pretty_name }}
-      </p>
-      <table class="braw-table">
-        <tbody>
-          {% for check in inspection.checks %}
-          <tr>
-            <td>{{ check.name }}</td>
-            <td class="mono">{{ check.summary }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </section>
-
-    <section class="glass-card">
-      <div class="row-between" style="margin-bottom:0.8rem;">
-        <h2 style="margin:0; font-size:1.15rem;">2. Network & Router Discovery</h2>
-        <span class="pill pill-muted">{{ router_assessment.support_level }}</span>
-      </div>
-      <table class="braw-table" style="margin-bottom:1rem;">
-        <tbody>
-          <tr><td>Active Interface</td><td class="mono">{{ network.active_interface or 'None' }} ({{ network.interface_kind }})</td></tr>
-          <tr><td>Pi IPv4 Address</td><td class="mono">{{ network.ipv4_address or 'Unknown' }}</td></tr>
-          <tr><td>Pi MAC Address</td><td class="mono">{{ network.mac_address or 'Unknown' }}</td></tr>
-          <tr><td>Default Gateway</td><td class="mono">{{ network.gateway_ip or 'Unknown' }} ({{ router_assessment.router.manufacturer }})</td></tr>
-          <tr><td>IPv6 DNS Risk</td><td class="mono">{{ "Detected — check FAQ" if network.ipv6_dns_detected else "None detected" }}</td></tr>
-        </tbody>
-      </table>
-      <p class="muted" style="margin:0;">
-        Pi-hole can be installed right away. Router configuration is tracked separately below and never blocks setup.
-      </p>
-    </section>
+    {% endfor %}
   </div>
 
-  <section class="glass-card">
-    <h2 style="margin:0 0 0.5rem; font-size:1.2rem;">3. Choose Upstream DNS & Install Pi-hole</h2>
-    <p class="muted" style="margin:0 0 1rem;">
-      Allowed websites are forwarded to your chosen public DNS provider. You can change this anytime later.
-    </p>
+  <!-- Active Step (Centered Floating Card) -->
+  {% if not tutorial.all_complete %}
+  <section id="tutorial-active-card" class="glass-card step-active">
+    {% if tutorial.active_number == 1 %}
+      <div class="step-eyebrow">Goal 1 of 4 • Hardware & Connection</div>
+      <h2>Check Your Raspberry Pi</h2>
+      <p class="step-desc">
+        Before installing Pi-hole, let's make sure your Raspberry Pi is healthy, has enough storage, and can reach the internet.
+      </p>
 
-    <form method="post" action="{{ url_for('panel.start_install') }}" data-braw-lock="true" data-lock-title="Installing Pi-hole" data-lock-step="Starting deployment...">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <div class="grid-2" style="margin-bottom:1.25rem;">
-        {% for preset in presets %}
-        <label class="glass-card" style="cursor:pointer; padding:1rem;">
-          <div class="row">
-            <input type="radio" name="upstream" value="{{ preset.key }}" {% if preset.key == selected_upstream %}checked{% endif %}>
-            <strong>{{ preset.label }}</strong>
+      <div class="glance-grid">
+        <div class="glance-box">
+          <div class="glance-label">Device</div>
+          <div class="glance-val">{{ inspection.hardware.model }}</div>
+        </div>
+        <div class="glance-box">
+          <div class="glance-label">Free Storage</div>
+          <div class="glance-val mono">{{ inspection.hardware.disk_free_gb }} GB free</div>
+        </div>
+        <div class="glance-box">
+          <div class="glance-label">Internet</div>
+          <div class="glance-val">
+            {{ "Connected" if inspection.operating_system.internet_reachable else "Offline" }}
           </div>
-          <p class="muted" style="margin:0.45rem 0 0;">{{ preset.description }}</p>
-        </label>
-        {% endfor %}
+        </div>
       </div>
 
-      <button type="submit" class="btn btn-primary">
-        {{ "Verify & Reconfigure Pi-hole" if pihole_already_installed else "Install & Configure Pi-hole" }}
-      </button>
-      {% if dry_run_mode %}
-        <span class="muted" style="margin-left:0.75rem;">Running in safe DRY-RUN sandbox mode.</span>
-      {% endif %}
-    </form>
+      <div class="step-actions">
+        <button type="button" class="btn btn-primary" data-verify-url="{{ url_for('panel.verify_pi_step') }}">
+          Test My Raspberry Pi
+        </button>
+      </div>
+
+    {% elif tutorial.active_number == 2 %}
+      <div class="step-eyebrow">Goal 2 of 4 • Ad-Blocking Engine</div>
+      <h2>Install Pi-hole Ad-Blocker</h2>
+      <p class="step-desc">
+        Pick a trusted DNS provider for normal websites (Cloudflare is a great default), then click <strong>Install Pi-hole</strong>. This takes a few minutes — BRAW will lock the screen while it works.
+      </p>
+
+      <form method="post" action="{{ url_for('panel.start_install') }}" data-braw-lock="true" data-lock-title="Installing Pi-hole" data-lock-step="Starting automated setup...">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="preset-stack">
+          {% for preset in presets %}
+          <label class="preset-option">
+            <input type="radio" name="upstream" value="{{ preset.key }}" {% if preset.key == selected_upstream %}checked{% endif %}>
+            <div>
+              <strong>{{ preset.label }}</strong>
+              <div class="muted" style="font-size:0.84rem; margin-top:0.15rem;">{{ preset.description }}</div>
+            </div>
+          </label>
+          {% endfor %}
+        </div>
+
+        <div class="step-actions">
+          <button type="submit" class="btn btn-primary">
+            {{ "Reconfigure Pi-hole" if pihole_already_installed else "Install Pi-hole" }}
+          </button>
+          {% if pihole_already_installed or dry_run_mode %}
+          <button type="button" class="btn" data-verify-url="{{ url_for('panel.verify_pihole_step') }}">
+            Test Pi-hole DNS
+          </button>
+          {% endif %}
+        </div>
+      </form>
+
+    {% elif tutorial.active_number == 3 %}
+      <div class="step-eyebrow">Goal 3 of 4 • Permanent Address</div>
+      <h2>Keep Your Pi's IP Permanent</h2>
+      <p class="step-desc">
+        Give your Raspberry Pi a permanent address on your router (called a <strong>DHCP Reservation</strong> or <strong>Static IP</strong>) so it never changes after a power outage.
+      </p>
+
+      <div class="glance-grid">
+        <div class="glance-box">
+          <div class="glance-label">Pi IP Address</div>
+          <button type="button" class="copy-chip" data-copy-text="{{ network.ipv4_address or '' }}">
+            {{ network.ipv4_address or 'Unknown' }}
+          </button>
+        </div>
+        <div class="glance-box">
+          <div class="glance-label">Pi MAC Address</div>
+          <button type="button" class="copy-chip" data-copy-text="{{ network.mac_address or '' }}">
+            {{ network.mac_address or 'Unknown' }}
+          </button>
+        </div>
+      </div>
+
+      <ol class="mini-steps">
+        <li>
+          Open your router settings
+          {% if router_assessment.router.admin_url %}
+            at <a href="{{ router_assessment.router.admin_url }}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-cyan);">{{ router_assessment.router.admin_url }} ↗</a>
+          {% endif %}
+          (or your ISP's router app/portal).
+        </li>
+        <li>Find <strong>LAN / DHCP Reservation</strong> or <strong>Static IP</strong> and link the Pi's MAC and IP shown above.</li>
+        <li>Save changes, then click the button below to confirm the Pi is still connected.</li>
+      </ol>
+
+      <div class="step-actions">
+        <button type="button" class="btn btn-primary" data-verify-url="{{ url_for('panel.verify_dhcp_step') }}">
+          I Saved It — Test Connection
+        </button>
+      </div>
+
+      <details class="isp-help">
+        <summary>Can't open {{ router_assessment.router.gateway_ip or '192.168.1.1' }}? (NOS &amp; ISP cloud routers)</summary>
+        <p>
+          Some ISP routers (such as newer <strong>NOS Giga/Power Routers</strong>) disable local web access on <code>192.168.1.1</code> and move settings to an online portal or mobile app (like <code>aminhanet.nos.pt</code> or the <strong>NOS Net</strong> app). Log in there to set your Pi's static IP.
+        </p>
+      </details>
+
+    {% elif tutorial.active_number == 4 %}
+      <div class="step-eyebrow">Goal 4 of 4 • Whole-Network Protection</div>
+      <h2>Point Your Network to Pi-hole</h2>
+      <p class="step-desc">
+        Tell your router to hand out your Raspberry Pi as the DNS server so phones, laptops, and TVs automatically block ads.
+      </p>
+
+      <div class="glance-grid">
+        <div class="glance-box">
+          <div class="glance-label">Set Primary DNS To</div>
+          <button type="button" class="copy-chip" data-copy-text="{{ network.ipv4_address or '' }}">
+            {{ network.ipv4_address or 'Unknown' }}
+          </button>
+        </div>
+        <div class="glance-box">
+          <div class="glance-label">Secondary DNS</div>
+          <div class="glance-val muted">Leave blank (important!)</div>
+        </div>
+      </div>
+
+      <ol class="mini-steps">
+        <li>In your router's <strong>LAN / DHCP DNS</strong> settings, set <strong>Primary DNS</strong> to <span class="mono">{{ network.ipv4_address or 'your Pi IP' }}</span> and leave Secondary DNS empty.</li>
+        <li>Save, toggle Wi-Fi off and on on your phone or laptop, open any webpage, and click <strong>Test Ad-Blocking</strong> below.</li>
+      </ol>
+
+      <div class="step-actions">
+        <button type="button" class="btn btn-primary" data-verify-url="{{ url_for('panel.verify_dns_step') }}">
+          Test If Network Uses Pi-hole
+        </button>
+        <button type="button" class="btn btn-ghost" data-verify-url="{{ url_for('panel.verify_dns_step') }}" data-skip-dns="1">
+          My router locks DNS — finish anyway →
+        </button>
+      </div>
+
+      <details class="isp-help">
+        <summary>Router won't let you change DNS? (Common on NOS &amp; ISP hubs)</summary>
+        <ul>
+          <li><strong>Quick single-device test:</strong> Change Wi-Fi DNS to <span class="mono">{{ network.ipv4_address or 'your Pi IP' }}</span> directly on your laptop or phone to see ads disappear immediately.</li>
+          <li><strong>Whole-network workaround:</strong> Turn <em>off</em> DHCP on your ISP router, then turn <em>on</em> Pi-hole's built-in DHCP server via <strong>Menu → Open Pi-hole Admin ↗ → Settings → DHCP</strong>. <em>(Never run two DHCP servers at once.)</em></li>
+        </ul>
+      </details>
+    {% endif %}
+
+    <div id="tutorial-feedback" class="step-feedback" role="status"></div>
+  </section>
+  {% endif %}
+
+  <!-- Celebration Card (Shown Immediately After Step 4 + Fireworks) -->
+  <section id="tutorial-celebration-card" class="glass-card celebration-card {% if not tutorial.all_complete %}hidden{% endif %}">
+    <img class="celebration-emblem" src="{{ url_for('static', filename='img/main.png') }}" alt="BRAW Logo">
+    <div class="step-eyebrow" style="justify-content:center;">All 4 Goals Complete</div>
+    <h2 style="margin:0 0 0.5rem; font-size:1.6rem;">You're Ready to Roll!</h2>
+    <p class="muted" style="max-width:460px; margin:0 auto 1.35rem; line-height:1.55;">
+      BRAW is set up and your <strong>Next Steps</strong> tab is now your main <strong>Panel</strong>. You can toggle blocking, pause ads, and watch live metrics anytime.
+    </p>
+    <a href="{{ url_for('panel.home') }}" class="btn btn-primary">Open Main Panel →</a>
   </section>
 
-  <section class="glass-card">
-    <h2 style="margin:0 0 0.5rem; font-size:1.2rem;">4. Guided Router Steps (Protect Your Whole Network)</h2>
-    {% for warning in router_assessment.warnings %}
-      <div class="alert-banner alert-warning">{{ warning }}</div>
-    {% endfor %}
-    <div class="stack" style="gap:0.75rem;">
-      {% for step in router_assessment.manual_steps %}
-      <div style="padding:0.75rem 1rem; border-radius:12px; background:rgba(5,9,20,0.45); border:1px solid var(--border-glass);">
-        <strong>Step {{ step.step_number }}: {{ step.title }}</strong>
-        <p class="muted" style="margin:0.3rem 0 0;">{{ step.instruction }}</p>
-      </div>
-      {% endfor %}
+  <!-- Upcoming Uncompleted Steps (Dimmed Below) -->
+  {% if tutorial.upcoming %}
+  <div id="tutorial-upcoming-stack" class="tutorial-upcoming-stack">
+    {% for step in tutorial.upcoming %}
+    <div class="step-upcoming">
+      <span class="step-upcoming-num">{{ step.number }}</span>
+      <span>{{ step.title }}</span>
     </div>
-  </section>
+    {% endfor %}
+  </div>
+  {% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/next-steps.js') }}" defer></script>
 {% endblock %}

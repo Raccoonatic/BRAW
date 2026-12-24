@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 20:48:32 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 20:50:48 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/24 21:20:40 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -49,6 +49,7 @@ OUI_VENDORS: dict[str, str] = {
 MANAGEMENT_PORTS: dict[int, str] = {
     80: "HTTP Web UI",
     443: "HTTPS Web UI",
+    8080: "Alternate HTTP Web UI",
     22: "SSH (possible OpenWrt/advanced router)",
     49000: "TR-064 (possible FRITZ!Box)",
 }
@@ -125,8 +126,14 @@ def discover_router(gateway_ip: str | None, *, probe_ports: bool = True) -> Rout
 
     admin_url: str | None = None
     if gateway_ip:
-        scheme = "https" if (443 in open_ports and 80 not in open_ports) else "http"
-        admin_url = f"{scheme}://{gateway_ip}"
+        if 80 in open_ports:
+            admin_url = f"http://{gateway_ip}"
+        elif 8080 in open_ports and 443 not in open_ports:
+            admin_url = f"http://{gateway_ip}:8080"
+        elif 443 in open_ports:
+            admin_url = f"https://{gateway_ip}"
+        else:
+            admin_url = f"http://{gateway_ip}"
 
     return RouterInfo(
         gateway_ip=gateway_ip,

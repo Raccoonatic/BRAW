@@ -7,12 +7,16 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:06:34 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 21:14:30 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/24 21:20:29 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
 
 set -euo pipefail
+
+# Ensure Pi-hole and APT tools never abort under systemd where no interactive TTY exists.
+export TERM="${TERM:-xterm-256color}"
+export DEBIAN_FRONTEND="noninteractive"
 
 # BRAW Privileged Helper — strictly whitelisted root operations invoked via sudoers.
 # Never passes unchecked input to eval or a shell.
@@ -84,7 +88,8 @@ case "${ACTION}" in
 
   pihole-set-upstreams)
     # Expects a JSON array of IPv4 addresses, e.g. '["1.1.1.1", "1.0.0.1"]'
-    [[ "${ARG1}" =~ ^\[(\"[0-9.]+\"(,\s*)?)+\]$ ]] || { echo "Invalid upstreams JSON" >&2; exit 2; }
+    UPSTREAMS_RE='^\[("[0-9.]+"(,[[:space:]]*)?)+\]$'
+    [[ "${ARG1}" =~ ${UPSTREAMS_RE} ]] || { echo "Invalid upstreams JSON" >&2; exit 2; }
     pihole-FTL --config dns.upstreams "${ARG1}"
     exec pihole reloaddns
     ;;
@@ -102,9 +107,35 @@ case "${ACTION}" in
 
   pihole-install)
     TMP_INSTALLER="$(mktemp /tmp/pihole-install.XXXXXX.sh)"
-    trap 'rm -f "${TMP_INSTALLER}"' EXIT
+    PRESEEDED_TOML=0
+    cleanup_install() {
+      rm -f "${TMP_INSTALLER}"
+      # If a fresh install failed before creating the pihole binary, remove our pre-seed
+      # so BRAW does not mistake an empty /etc/pihole directory for an installed Pi-hole.
+      if [[ "${PRESEEDED_TOML}" -eq 1 ]] && ! command -v pihole >/dev/null 2>&1; then
+        rm -f /etc/pihole/pihole.toml
+        rmdir /etc/pihole 2>/dev/null || true
+      fi
+    }
+    trap cleanup_install EXIT
+
     curl -fsSL https://install.pi-hole.net -o "${TMP_INSTALLER}"
     chmod 700 "${TMP_INSTALLER}"
+
+    # Pi-hole v6 unattended install requires a pre-seeded /etc/pihole/pihole.toml on fresh hosts.
+    if [[ ! -f /etc/pihole/pihole.toml ]]; then
+      DEFAULT_IFACE="$(ip -o -4 route show to default 2>/dev/null | awk '{print $5; exit}' || true)"
+      mkdir -p /etc/pihole
+      {
+        echo "[dns]"
+        echo '  upstreams = [ "1.1.1.1", "1.0.0.1" ]'
+        if [[ -n "${DEFAULT_IFACE}" ]]; then
+          echo "  interface = \"${DEFAULT_IFACE}\""
+        fi
+      } >/etc/pihole/pihole.toml
+      PRESEEDED_TOML=1
+    fi
+
     bash "${TMP_INSTALLER}" --unattended
     # Grant the restricted braw service user read-only group access to Pi-hole DBs.
     id -u braw >/dev/null 2>&1 && getent group pihole >/dev/null 2>&1 && usermod -aG pihole braw || true

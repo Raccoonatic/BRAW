@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:11:23 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 21:12:09 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/24 22:15:40 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -109,6 +109,16 @@ def verify_local_dns_resolution(server_ip: str = "127.0.0.1", domain: str = "exa
         return False
 
 
+def _summarize_command_error(stdout: str, stderr: str, fallback: str) -> str:
+    """Return a concise, human-readable tail from stderr/stdout when a helper command fails."""
+    combined = "\n".join(part for part in (stderr.strip(), stdout.strip()) if part)
+    lines = [line.strip() for line in combined.splitlines() if line.strip()]
+    if not lines:
+        return fallback
+    tail = " | ".join(lines[-4:])
+    return tail[:420]
+
+
 def run_pihole_installation(
     paths: BrawPaths,
     store: BrawStore,
@@ -119,6 +129,7 @@ def run_pihole_installation(
     dry_run: bool = False,
     job_ctx: JobContext | None = None,
     logger: logging.Logger | None = None,
+    mark_setup_complete: bool = True,
 ) -> InstallReport:
     """Execute BRAW's safe, idempotent Pi-hole deployment sequence."""
     log = logger or logging.getLogger("braw.installer")
@@ -188,7 +199,9 @@ def run_pihole_installation(
                 step="Pi-hole Installation",
                 status="Working" if res.ok else "Failed",
                 detail=res.stdout if res.dry_run else (
-                    "Pi-hole installed cleanly." if res.ok else (res.stderr or "Installer exited with an error.")
+                    "Pi-hole installed cleanly."
+                    if res.ok
+                    else _summarize_command_error(res.stdout, res.stderr, "Installer exited with an error.")
                 ),
             )
         )
@@ -207,7 +220,9 @@ def run_pihole_installation(
             step="Upstream DNS",
             status="Working" if up_res.ok else "Failed",
             detail=up_res.stdout if up_res.dry_run else (
-                f"Configured {preset.label} ({', '.join(preset.servers)})." if up_res.ok else up_res.stderr
+                f"Configured {preset.label} ({', '.join(preset.servers)})."
+                if up_res.ok
+                else _summarize_command_error(up_res.stdout, up_res.stderr, "Failed to apply upstream DNS.")
             ),
         )
     )
@@ -266,7 +281,8 @@ def run_pihole_installation(
     if not effective_dry_run and pihole_ok:
         store.set_state("pihole_installed", True)
         store.set_state("upstream_dns", preset.key)
-        store.set_state("setup_complete", True)
+        if mark_setup_complete:
+            store.set_state("setup_complete", True)
 
     return _finalize_report(
         paths, store, log, effective_dry_run, preset.key, pihole_ok, network_wide, steps
@@ -303,6 +319,17 @@ def _finalize_report(
     write_json_atomic(paths.state_dir / "installation-report.json", report.to_dict(), mode=0o644)
 
     if not dry_run:
+        failed_steps = [s for s in steps if s.status == "Failed"]
+        if overall == "Failed":
+            likely_cause = f"{failed_steps[0].step}: {failed_steps[0].detail}" if failed_steps else ""
+            next_step = "Inspect the failure detail above or run Diagnostics before retrying installation."
+        elif network_wide:
+            likely_cause = ""
+            next_step = ""
+        else:
+            likely_cause = ""
+            next_step = "Follow the guided Router steps to finish pointing your home network to Pi-hole."
+
         log_and_notify(
             store,
             logger,
@@ -310,7 +337,8 @@ def _finalize_report(
             component="installer",
             operation="pihole_installation",
             message=f"Pi-hole deployment finished with status: {overall}.",
-            next_step="" if network_wide else "Open the Router tab to finish pointing your home network to Pi-hole.",
+            likely_cause=likely_cause,
+            next_step=next_step,
         )
 
     return report

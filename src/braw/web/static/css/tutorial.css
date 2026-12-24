@@ -1,0 +1,331 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                   ▒▓              ▓▒       */
+/*   tutorial.css                                   ▒▒ ▓▓▓        ▓▓▓ ▒▒      */
+/*                                                  ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒      */
+/*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
+/*                                                   ███████░░░░███████       */
+/*   Created: 2026/12/24 22:16:33 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
+/*   Updated: 2026/12/24 22:31:01 by Mapache            ▒ ░██  ██░ ▒          */
+/*                                                         ██████             */
+/*                                                                            */
+/* ************************************************************************** */
+
+/* BRAW Guided Next Steps Tutorial */
+.tutorial-shell {
+  width: min(680px, 100%);
+  margin: 0 auto;
+  display: grid;
+  gap: 1rem;
+}
+
+.tutorial-header {
+  text-align: center;
+  margin-bottom: 0.35rem;
+}
+.tutorial-header h1 {
+  margin: 0 0 0.3rem;
+  font-size: 1.55rem;
+}
+.tutorial-header p {
+  margin: 0;
+}
+
+/* Completed Steps: compact green summarized boxes tucked at the top */
+.tutorial-done-stack {
+  display: grid;
+  gap: 0.55rem;
+}
+.step-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  border-radius: 13px;
+  background: rgba(0, 230, 118, 0.08);
+  border: 1px solid rgba(0, 230, 118, 0.34);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 230, 118, 0.08);
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+.step-done-left {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.step-check-badge {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #041310;
+  background: var(--status-success);
+  box-shadow: 0 0 12px rgba(0, 230, 118, 0.55);
+}
+.step-done-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.step-done-summary {
+  font-size: 0.78rem;
+  color: var(--status-success);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Active Goal Card: spacious center focus with gentle floating animation */
+.step-active {
+  position: relative;
+  padding: 1.85rem 1.75rem;
+  border-color: rgba(56, 182, 255, 0.42);
+  box-shadow:
+    0 22px 54px rgba(0, 0, 0, 0.48),
+    0 0 34px rgba(29, 107, 255, 0.16);
+  animation: tutorial-float 5.2s ease-in-out infinite;
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.42s ease,
+    border-color 0.35s ease,
+    background 0.35s ease,
+    box-shadow 0.35s ease;
+}
+.step-active:hover,
+.step-active:focus-within {
+  animation-play-state: paused;
+}
+
+/* Turn green, shrink, and tuck upward on completion */
+.step-active.is-completing {
+  animation: none;
+  background: rgba(0, 230, 118, 0.14);
+  border-color: rgba(0, 230, 118, 0.7);
+  box-shadow: 0 0 36px rgba(0, 230, 118, 0.32);
+  transform: scale(0.93) translateY(-16px);
+  opacity: 0.25;
+}
+
+@keyframes tutorial-float {
+  0%, 100% { transform: translateY(0px); }
+  50%      { transform: translateY(-6px); }
+}
+
+.step-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-mint);
+  margin-bottom: 0.45rem;
+}
+.step-active h2 {
+  margin: 0 0 0.55rem;
+  font-size: 1.42rem;
+}
+.step-desc {
+  margin: 0 0 1.2rem;
+  color: #cfe0fa;
+  line-height: 1.55;
+  font-size: 0.96rem;
+}
+
+/* Glance pills & copyable chips inside the active step */
+.glance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.7rem;
+  margin-bottom: 1.25rem;
+}
+.glance-box {
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(5, 9, 20, 0.52);
+  border: 1px solid var(--border-glass);
+}
+.glance-label {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 0.25rem;
+}
+.glance-val {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.copy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.32rem 0.68rem;
+  border-radius: 9px;
+  border: 1px solid rgba(56, 182, 255, 0.32);
+  background: rgba(5, 9, 20, 0.65);
+  color: var(--accent-mint);
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background 0.18s ease, box-shadow 0.18s ease;
+}
+.copy-chip:hover {
+  background: rgba(56, 182, 255, 0.16);
+  box-shadow: 0 0 14px rgba(56, 182, 255, 0.25);
+}
+
+.preset-stack {
+  display: grid;
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+}
+.preset-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: rgba(5, 9, 20, 0.48);
+  border: 1px solid var(--border-glass);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.preset-option:hover {
+  border-color: var(--border-glow-blue);
+  background: rgba(16, 28, 54, 0.65);
+}
+.preset-option input[type="radio"] {
+  margin-top: 0.2rem;
+  accent-color: var(--accent-mint);
+}
+
+.mini-steps {
+  margin: 0 0 1.2rem;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.55rem;
+  color: #d6e4fb;
+  line-height: 1.5;
+  font-size: 0.93rem;
+}
+
+.step-feedback {
+  margin-top: 1rem;
+  display: none;
+}
+.step-feedback.visible {
+  display: block;
+}
+
+.step-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* Collapsible ISP / NOS router workaround help */
+.isp-help {
+  margin-top: 1.1rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 12px;
+  background: rgba(5, 9, 20, 0.42);
+  border: 1px solid rgba(142, 162, 198, 0.16);
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+.isp-help summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent-cyan);
+  list-style: none;
+}
+.isp-help summary::-webkit-details-marker { display: none; }
+.isp-help p, .isp-help ul {
+  margin: 0.55rem 0 0;
+  line-height: 1.5;
+  color: #cfe0fa;
+}
+.isp-help ul { padding-left: 1.15rem; }
+
+/* Upcoming Steps: grayed out and quietly waiting below */
+.tutorial-upcoming-stack {
+  display: grid;
+  gap: 0.55rem;
+}
+.step-upcoming {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.72rem 1rem;
+  border-radius: 13px;
+  background: rgba(11, 19, 38, 0.34);
+  border: 1px dashed rgba(142, 162, 198, 0.16);
+  color: var(--text-muted);
+  opacity: 0.46;
+  filter: grayscale(0.45);
+  user-select: none;
+}
+.step-upcoming-num {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid rgba(142, 162, 198, 0.35);
+}
+
+/* Celebration Card & Fireworks Canvas */
+.celebration-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 2.2rem 1.75rem;
+  border-color: rgba(0, 230, 118, 0.48);
+  box-shadow:
+    0 22px 54px rgba(0, 0, 0, 0.5),
+    0 0 42px rgba(9, 224, 163, 0.22);
+}
+.celebration-card.hidden { display: none; }
+.celebration-emblem {
+  display: block;
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  margin: 0 auto 0.85rem;
+  filter: drop-shadow(0 0 18px rgba(9, 224, 163, 0.45));
+}
+
+#braw-fireworks-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 80;
+  pointer-events: none;
+}
+
+.tab-promoted {
+  color: var(--accent-mint) !important;
+  text-shadow: 0 0 16px rgba(9, 224, 163, 0.75);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-active { animation: none; }
+}

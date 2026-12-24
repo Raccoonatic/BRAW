@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 22:08:25 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 22:08:43 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/24 22:20:04 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -47,12 +47,27 @@ def _signed_in_client(tmp_path: Path):
 
 
 def test_home_switches_from_next_steps_to_control_panel(tmp_path: Path) -> None:
-    app, client, _ = _signed_in_client(tmp_path)
+    app, client, token = _signed_in_client(tmp_path)
 
     before = client.get("/").get_data(as_text=True)
     assert "Next Steps — Set Up Pi-hole" in before
+    assert "Preview Control Panel" not in before
+    assert "Goal 1 of 4" in before
 
-    app.config["BRAW_STORE"].set_state("setup_complete", True)
+    headers = {"Accept": "application/json", "X-Requested-With": "fetch"}
+    for endpoint, expect_done in (
+        ("/setup/verify/pi", False),
+        ("/setup/verify/pihole", False),
+        ("/setup/verify/dhcp", False),
+        ("/setup/verify/dns", True),
+    ):
+        res = client.post(endpoint, data={"csrf_token": token}, headers=headers)
+        assert res.status_code == 200
+        payload = res.get_json()
+        assert payload["ok"] is True
+        assert payload["all_complete"] is expect_done
+
+    assert app.config["BRAW_STORE"].get_state("setup_complete") is True
     after = client.get("/").get_data(as_text=True)
     assert "10 Most Recently Blocked Sites" in after
     assert "Control Panel" in after

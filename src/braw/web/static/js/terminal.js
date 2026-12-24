@@ -6,7 +6,7 @@
 /*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
 /*                                                   ███████░░░░███████       */
 /*   Created: 2026/12/23 23:18:02 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
-/*   Updated: 2026/12/23 23:19:18 by Mapache            ▒ ░██  ██░ ▒          */
+/*   Updated: 2026/12/24 22:15:42 by Mapache            ▒ ░██  ██░ ▒          */
 /*                                                         ██████             */
 /*                                                                            */
 /* ************************************************************************** */
@@ -57,6 +57,60 @@
   term.open(viewport);
   if (fitAddon) fitAddon.fit();
   term.focus();
+
+  function copyToClipboard(text) {
+    if (!text) return;
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).catch(() => {});
+      return;
+    }
+    // Plain-HTTP fallback (e.g., http://braw.local:8085) inside a user keydown event.
+    const helper = document.createElement("textarea");
+    helper.value = text;
+    helper.setAttribute("readonly", "");
+    helper.style.position = "fixed";
+    helper.style.opacity = "0";
+    document.body.appendChild(helper);
+    helper.select();
+    try {
+      document.execCommand("copy");
+    } catch (_) {
+      // Ignore if browser blocks legacy copy.
+    }
+    document.body.removeChild(helper);
+    term.focus();
+  }
+
+  term.attachCustomKeyEventHandler((ev) => {
+    if (ev.type !== "keydown" || !(ev.ctrlKey || ev.metaKey) || ev.altKey) {
+      return true;
+    }
+    const key = ev.key.toLowerCase();
+
+    // Smart Ctrl+C: copy when text is selected; otherwise send normal ^C interrupt.
+    if (key === "c" && term.hasSelection()) {
+      copyToClipboard(term.getSelection());
+      term.clearSelection();
+      return false;
+    }
+
+    // Native Ctrl+V: let the browser trigger xterm's built-in paste handler over plain HTTP.
+    if (key === "v" && !ev.shiftKey) {
+      return false;
+    }
+
+    // Ctrl+Shift+V fallback when Clipboard API is available (HTTPS / localhost).
+    if (key === "v" && ev.shiftKey) {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then((clip) => {
+          if (clip) term.paste(clip);
+        }).catch(() => {});
+      }
+      return false;
+    }
+
+    return true;
+  });
 
   const wsProto = window.location.protocol === "https:" ? "wss" : "ws";
   const socket = new WebSocket(`${wsProto}://${window.location.host}/ws/terminal/${encodeURIComponent(ticket)}`);
@@ -131,7 +185,21 @@
     }
   });
 
-  window.addEventListener("resize", sendResize);
+  let resizeFrame = null;
+  function scheduleResize() {
+    if (resizeFrame !== null) return;
+    resizeFrame = window.requestAnimationFrame(() => {
+      resizeFrame = null;
+      sendResize();
+    });
+  }
+
+  if (typeof window.ResizeObserver === "function") {
+    const observer = new window.ResizeObserver(scheduleResize);
+    observer.observe(viewport);
+  }
+
+  window.addEventListener("resize", scheduleResize);
   window.addEventListener("beforeunload", () => {
     if (socket.readyState === WebSocket.OPEN) socket.close();
   });

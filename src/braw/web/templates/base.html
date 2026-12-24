@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/braw.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/nav-disc.css') }}">
+  {% block head %}{% endblock %}
 </head>
 <body data-fx-enabled="{{ 'true' if ambient_fx_enabled else 'false' }}">
   <canvas id="braw-oil-canvas" aria-hidden="true"></canvas>
@@ -41,7 +42,7 @@
     <button type="button" id="disc-prev" class="disc-arrow" aria-label="Rotate navigation left">‹</button>
 
     <nav class="disc-viewport" aria-label="Main navigation">
-      <a class="disc-item" data-kind="link" href="{{ url_for('panel.home') }}">
+      <a id="nav-primary-tab" class="disc-item" data-kind="link" href="{{ url_for('panel.home') }}">
         {{ "Panel" if setup_complete else "Next Steps" }}
       </a>
       <a class="disc-item" data-kind="link" href="{{ url_for('metrics.view') }}">
