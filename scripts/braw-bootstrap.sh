@@ -7,7 +7,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:56:51 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 21:28:35 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/24 11:24:17 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -80,8 +80,10 @@ install -m 640 -o root -g braw "${SETUP_DIR}/profile.json" "${CONFIG_DIR}/config
 install -m 640 -o root -g braw "${SETUP_DIR}/auth.json" "${CONFIG_DIR}/auth.json"
 rm -f "${SETUP_DIR}/auth.json"
 
+chown root:braw "${CONFIG_DIR}"
+chmod 770 "${CONFIG_DIR}"
 chown -R braw:braw "${STATE_DIR}" "${LOG_DIR}"
-chmod 750 "${CONFIG_DIR}" "${STATE_DIR}" "${LOG_DIR}"
+chmod 750 "${STATE_DIR}" "${LOG_DIR}"
 
 # 3. Install core OS dependencies (including zsh, avahi-daemon for braw.local, and ssh).
 write_status "Installing required Linux packages" 40
@@ -110,7 +112,7 @@ cp -a "${SETUP_DIR}/repo/." "${APP_DIR}/"
 
 python3 -m venv "${APP_DIR}/.venv"
 "${APP_DIR}/.venv/bin/pip" install --upgrade pip
-"${APP_DIR}/.venv/bin/pip" install "${APP_DIR}"
+"${APP_DIR}/.venv/bin/pip" install -e "${APP_DIR}"
 
 # Copy ONLY the three approved brand logos from .assets/ into web static/img/.
 "${APP_DIR}/.venv/bin/python" -c \
