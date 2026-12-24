@@ -6,7 +6,7 @@
 /*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
 /*                                                   ███████░░░░███████       */
 /*   Created: 2026/12/23 21:33:24 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
-/*   Updated: 2026/12/23 23:20:39 by Mapache            ▒ ░██  ██░ ▒          */
+/*   Updated: 2026/12/24 01:36:17 by Mapache            ▒ ░██  ██░ ▒          */
 /*                                                         ██████             */
 /*                                                                            */
 /* ************************************************************************** */
@@ -19,8 +19,9 @@ html, body {
   font-family: var(--font-sans);
   color: var(--text-primary);
   background:
-    radial-gradient(circle at 12% 10%, rgba(29, 107, 255, 0.12), transparent 42%),
-    radial-gradient(circle at 88% 85%, rgba(9, 224, 163, 0.08), transparent 40%),
+    radial-gradient(circle at 14% 12%, rgba(29, 107, 255, 0.14), transparent 44%),
+    radial-gradient(circle at 86% 84%, rgba(9, 224, 163, 0.10), transparent 42%),
+    radial-gradient(circle at 74% 22%, rgba(120, 75, 255, 0.07), transparent 36%),
     linear-gradient(180deg, var(--bg-abyss-top) 0%, var(--bg-abyss-bottom) 100%);
   background-attachment: fixed;
 }
@@ -169,23 +170,40 @@ html, body {
   gap: 0.45rem;
   padding: 0.65rem 1.2rem;
   border-radius: 12px;
-  border: 1px solid var(--border-glass);
-  background: rgba(29, 107, 255, 0.16);
+  border: none;
+  background: rgba(29, 107, 255, 0.14);
   color: var(--text-primary);
   font-weight: 600;
   font-size: 0.92rem;
   cursor: pointer;
   text-decoration: none;
-  transition: all 0.18s ease;
+  transition: background 0.2s ease, box-shadow 0.22s ease, transform 0.18s ease, color 0.2s ease;
 }
-.btn:hover { border-color: var(--accent-cyan); transform: translateY(-1px); }
+.btn:hover, .btn:focus-visible {
+  background: rgba(56, 182, 255, 0.22);
+  box-shadow: 0 0 22px rgba(56, 182, 255, 0.38);
+  transform: translateY(-1px);
+  outline: none;
+}
 .btn-primary {
   background: linear-gradient(135deg, var(--accent-mint), #06b888);
   color: #041310;
-  border-color: transparent;
 }
-.btn-primary:hover { box-shadow: 0 0 22px rgba(9, 224, 163, 0.35); }
-.btn-ghost { background: transparent; padding: 0.4rem 0.75rem; font-size: 0.85rem; }
+.btn-primary:hover, .btn-primary:focus-visible {
+  background: linear-gradient(135deg, #16f0b2, var(--accent-mint));
+  box-shadow: 0 0 26px rgba(9, 224, 163, 0.48);
+}
+.btn-ghost {
+  background: transparent;
+  padding: 0.42rem 0.8rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.btn-ghost:hover, .btn-ghost:focus-visible {
+  background: rgba(56, 182, 255, 0.1);
+  color: var(--text-primary);
+  box-shadow: 0 0 18px rgba(56, 182, 255, 0.28);
+}
 
 /* Semantic Status Pills & Alerts */
 .pill {
@@ -253,15 +271,8 @@ html, body {
 .orbital-spinner img { width: 36px; height: 36px; object-fit: contain; }
 @keyframes braw-spin { to { transform: rotate(360deg); } }
 
-/* Ambient FX Off Mode (accessibility / older hardware) */
+/* Ambient FX Off Mode — removes ONLY the fluid/plankton effect, never alters the background */
 body.fx-off #braw-oil-canvas { display: none; }
-body.fx-off .glass-card,
-body.fx-off .braw-nav,
-body.fx-off .lock-overlay {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  background: rgba(11, 19, 38, 0.94);
-}
 
 /* Progress Bar Inside Blocking Overlay */
 .progress-track {
@@ -310,8 +321,16 @@ body.fx-off .lock-overlay {
 .row    { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; }
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
 
-.btn-warning { background: var(--tint-warning); border-color: rgba(255, 140, 26, 0.45); color: var(--status-warning); }
-.btn-danger  { background: var(--tint-danger);  border-color: rgba(255, 26, 140, 0.45); color: var(--status-danger); }
+.btn-warning { background: var(--tint-warning); color: var(--status-warning); }
+.btn-warning:hover, .btn-warning:focus-visible {
+  background: rgba(255, 140, 26, 0.22);
+  box-shadow: 0 0 22px rgba(255, 140, 26, 0.4);
+}
+.btn-danger  { background: var(--tint-danger); color: var(--status-danger); }
+.btn-danger:hover, .btn-danger:focus-visible {
+  background: rgba(255, 26, 140, 0.22);
+  box-shadow: 0 0 22px rgba(255, 26, 140, 0.42);
+}
 .btn-sm      { padding: 0.35rem 0.7rem; font-size: 0.82rem; border-radius: 9px; }
 
 .braw-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
@@ -397,4 +416,87 @@ body.fx-off .lock-overlay {
   border: 1px solid var(--accent-blue);
   box-shadow: 0 0 24px rgba(29, 107, 255, 0.22);
   overflow: hidden;
+}
+
+/* Bioluminescent SVG Ring Charts */
+.ring-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 1.1rem;
+}
+.ring-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 1.25rem 1rem;
+  gap: 0.75rem;
+}
+.ring-wrap { position: relative; width: 118px; height: 118px; }
+.ring-svg  { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.ring-track {
+  fill: none;
+  stroke: rgba(142, 162, 198, 0.14);
+  stroke-width: 8;
+}
+.ring-progress {
+  fill: none;
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.35s ease;
+}
+.ring-magenta { stroke: var(--status-danger); filter: drop-shadow(0 0 7px rgba(255, 26, 140, 0.5)); }
+.ring-cyan    { stroke: var(--accent-cyan);   filter: drop-shadow(0 0 7px rgba(56, 182, 255, 0.45)); }
+.ring-blue    { stroke: var(--accent-blue);   filter: drop-shadow(0 0 7px rgba(29, 107, 255, 0.5)); }
+.ring-mint    { stroke: var(--accent-mint);   filter: drop-shadow(0 0 7px rgba(9, 224, 163, 0.48)); }
+.ring-temp-ok      { stroke: var(--accent-mint);    filter: drop-shadow(0 0 7px rgba(9, 224, 163, 0.48)); }
+.ring-temp-warn    { stroke: var(--status-warning); filter: drop-shadow(0 0 7px rgba(255, 140, 26, 0.5)); }
+.ring-temp-hot     { stroke: var(--status-danger);  filter: drop-shadow(0 0 8px rgba(255, 26, 140, 0.55)); }
+.ring-temp-unknown { stroke: var(--text-muted); }
+
+.ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+}
+.ring-value { font-size: 1.25rem; font-weight: 700; line-height: 1.1; }
+.ring-sub   { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
+.ring-caption { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.86rem; }
+
+/* Icon Buttons & Hover Tooltips */
+.icon-btn {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+}
+.has-tooltip { position: relative; }
+.has-tooltip::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  padding: 0.4rem 0.7rem;
+  border-radius: 8px;
+  background: rgba(5, 10, 24, 0.94);
+  border: 1px solid rgba(56, 182, 255, 0.3);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 40;
+}
+.has-tooltip:hover::after,
+.has-tooltip:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
 }

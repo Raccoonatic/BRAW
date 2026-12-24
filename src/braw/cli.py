@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:13:13 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 23:11:35 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/24 01:25:03 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -257,6 +257,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output diagnostics as JSON.",
     )
 
+    fx_parser = subparsers.add_parser(
+        "fx",
+        help="Enable, disable, or inspect the web dashboard's ambient liquid FX.",
+    )
+    fx_parser.add_argument(
+        "action",
+        choices=("on", "off", "status"),
+        nargs="?",
+        default="status",
+        help="Turn ambient FX on, off, or check current state.",
+    )
+
     return parser
 
 
@@ -343,6 +355,21 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(format_diagnostic_report(diag))
         return 0 if diag.overall_status != "Failed" else 1
+
+    if args.command == "fx":
+        paths = get_paths()
+        paths.ensure_dirs()
+        store = BrawStore(paths.db_path)
+        if args.action == "on":
+            store.set_state("ambient_fx_enabled", True)
+            print("Ambient FX enabled. Refresh your browser to apply.")
+        elif args.action == "off":
+            store.set_state("ambient_fx_enabled", False)
+            print("Ambient FX disabled. Refresh your browser to apply.")
+        else:
+            current = bool(store.get_state("ambient_fx_enabled", True))
+            print(f"Ambient FX is currently: {'ON' if current else 'OFF'}")
+        return 0
 
     return 1
 

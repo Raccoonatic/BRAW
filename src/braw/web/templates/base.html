@@ -20,51 +20,87 @@
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/silhouette.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/braw.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/nav-disc.css') }}">
 </head>
-<body>
+<body data-fx-enabled="{{ 'true' if ambient_fx_enabled else 'false' }}">
   <canvas id="braw-oil-canvas" aria-hidden="true"></canvas>
 
-  {% block nav %}
-  <header class="braw-nav">
-    <a class="nav-brand" href="{{ url_for('panel.home') }}">
-      <img src="{{ url_for('static', filename='img/main.png') }}" alt="BRAW Logo">
-      <span>BRAW</span>
-    </a>
+  {% set ep = request.endpoint or '' %}
+  {% if ep == 'metrics.view' %}
+    {% set initial_tab = 1 %}
+  {% elif ep.startswith('notifications.') %}
+    {% set initial_tab = 2 %}
+  {% elif ep.startswith('terminal.') or ep.startswith('faq.') %}
+    {% set initial_tab = 3 %}
+  {% else %}
+    {% set initial_tab = 0 %}
+  {% endif %}
 
-    <nav class="nav-links" aria-label="Main navigation">
-      <a class="nav-link {% if request.endpoint == 'panel.home' %}active{% endif %}" href="{{ url_for('panel.home') }}">
-        {{ "Control Panel" if setup_complete else "Next Steps" }}
+  {% block nav %}
+  <header id="braw-disc-mount" class="braw-disc-mount" data-initial-index="{{ initial_tab }}">
+    <button type="button" id="disc-prev" class="disc-arrow" aria-label="Rotate navigation left">‹</button>
+
+    <nav class="disc-viewport" aria-label="Main navigation">
+      <a class="disc-item" data-kind="link" href="{{ url_for('panel.home') }}">
+        {{ "Panel" if setup_complete else "Next Steps" }}
       </a>
-      <a class="nav-link {% if request.endpoint == 'metrics.view' %}active{% endif %}" href="{{ url_for('metrics.view') }}">Metrics</a>
-      <a class="nav-link {% if request.endpoint == 'notifications.view' %}active{% endif %}" href="{{ url_for('notifications.view') }}">
-        Notifications{% if unread_count > 0 %} <span class="pill pill-warning">{{ unread_count }}</span>{% endif %}
+      <a class="disc-item" data-kind="link" href="{{ url_for('metrics.view') }}">
+        Metrics
       </a>
-      <a class="nav-link {% if request.endpoint and request.endpoint.startswith('faq.') %}active{% endif %}" href="{{ url_for('faq.index') }}">FAQ</a>
-      <a class="nav-link {% if request.endpoint and request.endpoint.startswith('terminal.') %}active{% endif %}" href="{{ url_for('terminal.view') }}">Terminal</a>
-      <a class="nav-link nav-link-external" href="{{ pihole_admin_url }}" target="_blank" rel="noopener noreferrer">
-        Open Pi-hole Admin ↗
+      <a class="disc-item" data-kind="link" href="{{ url_for('notifications.view') }}">
+        Notice{% if unread_count > 0 %}<span class="notice-dot" title="{{ unread_count }} unread"></span>{% endif %}
       </a>
+      <button type="button" class="disc-item" data-kind="menu" aria-label="Open menu" aria-controls="braw-menu-overlay">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+      </button>
     </nav>
 
-    <div class="nav-utils">
-      {% if pihole_blocking is true %}
-        <span class="pill pill-success"><span class="pill-dot"></span>Working</span>
-      {% elif pihole_blocking is false %}
-        <span class="pill pill-warning"><span class="pill-dot"></span>Paused</span>
-      {% else %}
-        <span class="pill pill-muted"><span class="pill-dot"></span>Not configured</span>
-      {% endif %}
+    <button type="button" id="disc-next" class="disc-arrow" aria-label="Rotate navigation right">›</button>
+  </header>
 
-      <button type="button" id="fx-toggle-btn" class="btn btn-ghost" title="Toggle Ambient Effects">
-        FX: On
-      </button>
+  <!-- Centered Expanding Menu Overlay (Status -> Pi-hole Admin -> Terminal -> FAQ -> Log out) -->
+  <div id="braw-menu-overlay" class="menu-overlay" role="dialog" aria-modal="true" aria-hidden="true" aria-label="BRAW Menu">
+    <div class="menu-drawer">
+      <div class="menu-status-row">
+        <span class="muted" style="font-size:0.86rem;">Pi-hole Status</span>
+        {% if pihole_blocking is true %}
+          <span class="pill pill-success"><span class="pill-dot"></span>Working</span>
+        {% elif pihole_blocking is false %}
+          <span class="pill pill-warning"><span class="pill-dot"></span>Paused</span>
+        {% else %}
+          <span class="pill pill-muted"><span class="pill-dot"></span>Not configured</span>
+        {% endif %}
+      </div>
+
+      <a class="menu-action menu-action-mint" href="{{ pihole_admin_url }}" target="_blank" rel="noopener noreferrer">
+        Open Pi-hole Admin ↗
+      </a>
+
+      <a class="menu-action" href="{{ url_for('terminal.view') }}">
+        Terminal 🔒
+      </a>
+
+      <a class="menu-action" href="{{ url_for('faq.index') }}">
+        FAQ
+      </a>
 
       <form method="post" action="{{ url_for('logout') }}" style="margin:0;">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="btn btn-ghost">Sign out ({{ username }})</button>
+        <button type="submit" class="menu-action menu-action-danger">Log out ({{ username }})</button>
       </form>
+
+      <button type="button" id="braw-menu-close" class="btn btn-ghost btn-sm" style="margin-top:0.25rem;">Close</button>
     </div>
-  </header>
+  </div>
+
+  <!-- Always-present bottom-left brand mark (fades smoothly out on hover) -->
+  <div class="braw-corner-logo" aria-hidden="true">
+    <img src="{{ url_for('static', filename='img/main.png') }}" alt="">
+  </div>
   {% endblock %}
 
   {% block body %}
@@ -93,7 +129,9 @@
     </div>
   </div>
 
+  <script src="{{ url_for('static', filename='js/fluid-sim.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/bioluminescence.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/nav-disc.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/braw-ui.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>

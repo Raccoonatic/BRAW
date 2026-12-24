@@ -15,49 +15,137 @@
 {% block title %}BRAW — Metrics{% endblock %}
 
 {% block content %}
+{% set r = 46 %}
+{% set c = 289.03 %}
+
 <div class="stack">
   <section class="glass-card">
     <div class="row-between">
       <div>
         <h1 style="margin:0 0 0.25rem;">Live Metrics &amp; Pi Health</h1>
         <p class="muted" style="margin:0;">
-          Pi-hole DNS filtering metrics synced directly from FTL, plus real-time Raspberry Pi vitals and interface traffic.
+          Pi-hole DNS filtering synced directly from FTL, plus persistent 3-minute traffic and Raspberry Pi vitals.
         </p>
       </div>
-      <span class="pill pill-muted mono">Updates every 3s</span>
+      <div class="row">
+        <span class="muted">Uptime: <strong id="m-uptime" class="mono">{{ data.host.uptime_human }}</strong></span>
+        <span class="pill pill-muted mono">Live • 3s</span>
+      </div>
     </div>
   </section>
 
-  <!-- Pi-hole 24h KPI Row -->
-  <div class="grid-stats">
-    <div class="glass-card stat-card">
-      <div class="muted">Ads Blocked (24h)</div>
-      <div id="m-percent-blocked" class="mono stat-value" style="color:var(--status-danger);">{{ data.pihole.percent_blocked_24h }}%</div>
+  <!-- Bioluminescent Ring Charts Row -->
+  <section class="ring-grid">
+    <!-- 1. Ads Blocked % Ring -->
+    <div class="glass-card ring-card">
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="ring-track" cx="60" cy="60" r="{{ r }}"></circle>
+          <circle id="ring-blocked" class="ring-progress ring-magenta" cx="60" cy="60" r="{{ r }}"
+            stroke-dasharray="{{ c }}"
+            stroke-dashoffset="{{ (c * (1 - (data.pihole.percent_blocked_24h / 100))) | round(2) }}"></circle>
+        </svg>
+        <div class="ring-center">
+          <span id="m-percent-blocked" class="mono ring-value">{{ data.pihole.percent_blocked_24h }}%</span>
+          <span class="ring-sub">Blocked</span>
+        </div>
+      </div>
+      <div class="ring-caption">
+        <strong>Ads Blocked (24h)</strong>
+        <span class="muted mono"><span id="m-blocked-queries">{{ data.pihole.blocked_queries_24h }}</span> / <span id="m-total-queries">{{ data.pihole.total_queries_24h }}</span></span>
+      </div>
     </div>
-    <div class="glass-card stat-card">
-      <div class="muted">Blocked Queries</div>
-      <div id="m-blocked-queries" class="mono stat-value">{{ data.pihole.blocked_queries_24h }}</div>
-    </div>
-    <div class="glass-card stat-card">
-      <div class="muted">Total Queries (24h)</div>
-      <div id="m-total-queries" class="mono stat-value" style="color:var(--accent-cyan);">{{ data.pihole.total_queries_24h }}</div>
-    </div>
-    <div class="glass-card stat-card">
-      <div class="muted">Active Clients</div>
-      <div id="m-active-clients" class="mono stat-value">{{ data.pihole.active_clients_24h }}</div>
-    </div>
-    <div class="glass-card stat-card">
-      <div class="muted">Domains on Blocklists</div>
-      <div id="m-domains-listed" class="mono stat-value" style="color:var(--accent-mint);">{{ data.pihole.domains_on_blocklists }}</div>
-    </div>
-  </div>
 
-  <!-- Charts Row -->
+    <!-- 2. CPU Load Ring -->
+    <div class="glass-card ring-card">
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="ring-track" cx="60" cy="60" r="{{ r }}"></circle>
+          <circle id="ring-cpu" class="ring-progress ring-cyan" cx="60" cy="60" r="{{ r }}"
+            stroke-dasharray="{{ c }}"
+            stroke-dashoffset="{{ (c * (1 - (data.host.cpu_percent / 100))) | round(2) }}"></circle>
+        </svg>
+        <div class="ring-center">
+          <span id="m-cpu-pct" class="mono ring-value">{{ data.host.cpu_percent }}%</span>
+          <span class="ring-sub">CPU</span>
+        </div>
+      </div>
+      <div class="ring-caption">
+        <strong>CPU Load</strong>
+        <span class="muted mono">Active clients: <span id="m-active-clients">{{ data.pihole.active_clients_24h }}</span></span>
+      </div>
+    </div>
+
+    <!-- 3. Memory Ring -->
+    <div class="glass-card ring-card">
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="ring-track" cx="60" cy="60" r="{{ r }}"></circle>
+          <circle id="ring-ram" class="ring-progress ring-blue" cx="60" cy="60" r="{{ r }}"
+            stroke-dasharray="{{ c }}"
+            stroke-dashoffset="{{ (c * (1 - (data.host.ram_percent / 100))) | round(2) }}"></circle>
+        </svg>
+        <div class="ring-center">
+          <span id="m-ram-pct" class="mono ring-value">{{ data.host.ram_percent }}%</span>
+          <span class="ring-sub">RAM</span>
+        </div>
+      </div>
+      <div class="ring-caption">
+        <strong>Memory Used</strong>
+        <span id="m-ram-text" class="muted mono">{{ data.host.ram_used_mb }} / {{ data.host.ram_total_mb }} MB</span>
+      </div>
+    </div>
+
+    <!-- 4. Storage Ring -->
+    <div class="glass-card ring-card">
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="ring-track" cx="60" cy="60" r="{{ r }}"></circle>
+          <circle id="ring-disk" class="ring-progress ring-mint" cx="60" cy="60" r="{{ r }}"
+            stroke-dasharray="{{ c }}"
+            stroke-dashoffset="{{ (c * (1 - (data.host.disk_percent / 100))) | round(2) }}"></circle>
+        </svg>
+        <div class="ring-center">
+          <span id="m-disk-pct" class="mono ring-value">{{ data.host.disk_percent }}%</span>
+          <span class="ring-sub">Disk</span>
+        </div>
+      </div>
+      <div class="ring-caption">
+        <strong>microSD Storage</strong>
+        <span id="m-disk-text" class="muted mono">{{ data.host.disk_used_gb }} / {{ data.host.disk_total_gb }} GB</span>
+      </div>
+    </div>
+
+    <!-- 5. CPU Temperature Ring -->
+    {% set temp_pct = ((data.host.cpu_temp_c / 90.0) * 100) if data.host.cpu_temp_c is not none else 0 %}
+    <div class="glass-card ring-card">
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="ring-track" cx="60" cy="60" r="{{ r }}"></circle>
+          <circle id="ring-temp" class="ring-progress ring-temp-{{ data.host.cpu_temp_state }}" cx="60" cy="60" r="{{ r }}"
+            stroke-dasharray="{{ c }}"
+            stroke-dashoffset="{{ (c * (1 - ([temp_pct, 100] | min / 100))) | round(2) }}"></circle>
+        </svg>
+        <div class="ring-center">
+          <span id="m-cpu-temp" class="mono ring-value temp-{{ data.host.cpu_temp_state }}">
+            {{ ('%.1f°' % data.host.cpu_temp_c) if data.host.cpu_temp_c is not none else 'N/A' }}
+          </span>
+          <span class="ring-sub">Temp</span>
+        </div>
+      </div>
+      <div class="ring-caption">
+        <strong>CPU Thermal</strong>
+        <span class="muted mono">Domains: <span id="m-domains-listed">{{ data.pihole.domains_on_blocklists }}</span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Time-Series Graphs Row -->
   <div class="grid-2">
     <section class="glass-card">
       <h2 style="margin:0 0 0.35rem; font-size:1.1rem;">Blocking Across Time (24h)</h2>
       <p id="dns-chart-note" class="muted" style="margin:0 0 0.85rem;">
-        Total DNS requests vs. blocked ads & trackers grouped by hour.
+        Total DNS requests vs. blocked ads &amp; trackers grouped by hour.
       </p>
       <div class="chart-box">
         <canvas id="dns-history-chart"></canvas>
@@ -66,7 +154,7 @@
 
     <section class="glass-card">
       <div class="row-between" style="margin-bottom:0.35rem;">
-        <h2 style="margin:0; font-size:1.1rem;">Live Network Traffic</h2>
+        <h2 style="margin:0; font-size:1.1rem;">Live Network Traffic (Last 3 Minutes)</h2>
         <span class="mono muted" id="m-link-speed">{{ (data.host.link_speed_mbps ~ ' Mbps') if data.host.link_speed_mbps else 'Wi-Fi / N/A' }}</span>
       </div>
       <p class="muted" style="margin:0 0 0.85rem;">
@@ -79,43 +167,6 @@
       </div>
     </section>
   </div>
-
-  <!-- Raspberry Pi Hardware Vitals -->
-  <section class="glass-card">
-    <div class="row-between" style="margin-bottom:1rem;">
-      <h2 style="margin:0; font-size:1.15rem;">Raspberry Pi System Vitals</h2>
-      <span class="muted">Uptime: <strong id="m-uptime" class="mono">{{ data.host.uptime_human }}</strong></span>
-    </div>
-
-    <div class="grid-2">
-      <div class="stack" style="gap:0.9rem;">
-        <div>
-          <div class="row-between"><span class="muted">CPU Load</span><span id="m-cpu-pct" class="mono">{{ data.host.cpu_percent }}%</span></div>
-          <div class="meter-track"><div id="m-cpu-bar" class="meter-fill" style="width:{{ data.host.cpu_percent }}%;"></div></div>
-        </div>
-        <div>
-          <div class="row-between"><span class="muted">Memory (RAM)</span><span id="m-ram-text" class="mono">{{ data.host.ram_used_mb }} / {{ data.host.ram_total_mb }} MB ({{ data.host.ram_percent }}%)</span></div>
-          <div class="meter-track"><div id="m-ram-bar" class="meter-fill" style="width:{{ data.host.ram_percent }}%;"></div></div>
-        </div>
-        <div>
-          <div class="row-between"><span class="muted">Storage (microSD /)</span><span id="m-disk-text" class="mono">{{ data.host.disk_used_gb }} / {{ data.host.disk_total_gb }} GB ({{ data.host.disk_percent }}%)</span></div>
-          <div class="meter-track"><div id="m-disk-bar" class="meter-fill" style="width:{{ data.host.disk_percent }}%;"></div></div>
-        </div>
-      </div>
-
-      <div class="glass-card" style="background:rgba(5,9,20,0.45); display:grid; place-items:center; text-align:center;">
-        <div>
-          <div class="muted" style="margin-bottom:0.3rem;">CPU Temperature (Passive Cooling Monitor)</div>
-          <div id="m-cpu-temp" class="mono stat-value temp-{{ data.host.cpu_temp_state }}">
-            {{ ('%.1f °C' % data.host.cpu_temp_c) if data.host.cpu_temp_c is not none else 'Not exposed' }}
-          </div>
-          <p class="muted" style="margin:0.45rem 0 0; font-size:0.82rem;">
-            Mint (&lt;65°C) Healthy • Amber (65–75°C) Warm • Magenta (&gt;75°C) Check Airflow
-          </p>
-        </div>
-      </div>
-    </div>
-  </section>
 </div>
 
 <script id="metrics-initial-data" type="application/json">{{ data | tojson }}</script>

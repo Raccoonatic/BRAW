@@ -6,21 +6,18 @@
 /*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
 /*                                                   ███████░░░░███████       */
 /*   Created: 2026/12/23 22:24:19 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
-/*   Updated: 2026/12/23 22:24:24 by Mapache            ▒ ░██  ██░ ▒          */
+/*   Updated: 2026/12/24 01:20:46 by Mapache            ▒ ░██  ██░ ▒          */
 /*                                                         ██████             */
 /*                                                                            */
 /* ************************************************************************** */
 
-/* BRAW — Live Chart.js graphs & Raspberry Pi health poller */
+/* BRAW — Bioluminescent ring charts & persistent 3-minute traffic poller */
 (() => {
   const bootstrapEl = document.getElementById("metrics-initial-data");
   if (!bootstrapEl) return;
 
   const initial = JSON.parse(bootstrapEl.textContent || "{}");
-  const MAX_TRAFFIC_POINTS = 20;
-  const trafficLabels = [];
-  const trafficDown = [];
-  const trafficUp = [];
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 46; // matches r=46 in metrics.html
 
   let dnsChart = null;
   let trafficChart = null;
@@ -30,36 +27,51 @@
     if (el) el.textContent = value;
   }
 
-  function setBar(id, pct) {
-    const el = document.getElementById(id);
-    if (el) el.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  function setRing(id, percent) {
+    const circle = document.getElementById(id);
+    if (!circle) return;
+    const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+    circle.style.strokeDashoffset = (RING_CIRCUMFERENCE * (1 - clamped / 100)).toFixed(2);
   }
 
   function updateDom(data) {
     const ph = data.pihole || {};
     const host = data.host || {};
 
-    setText("m-percent-blocked", `${ph.percent_blocked_24h ?? 0}%`);
+    const blockedPct = ph.percent_blocked_24h ?? 0;
+    setText("m-percent-blocked", `${blockedPct}%`);
+    setRing("ring-blocked", blockedPct);
     setText("m-blocked-queries", String(ph.blocked_queries_24h ?? 0));
     setText("m-total-queries", String(ph.total_queries_24h ?? 0));
     setText("m-active-clients", String(ph.active_clients_24h ?? 0));
     setText("m-domains-listed", String(ph.domains_on_blocklists ?? 0));
 
     setText("m-cpu-pct", `${host.cpu_percent ?? 0}%`);
-    setBar("m-cpu-bar", host.cpu_percent ?? 0);
+    setRing("ring-cpu", host.cpu_percent ?? 0);
 
-    setText("m-ram-text", `${host.ram_used_mb ?? 0} / ${host.ram_total_mb ?? 0} MB (${host.ram_percent ?? 0}%)`);
-    setBar("m-ram-bar", host.ram_percent ?? 0);
+    setText("m-ram-pct", `${host.ram_percent ?? 0}%`);
+    setText("m-ram-text", `${host.ram_used_mb ?? 0} / ${host.ram_total_mb ?? 0} MB`);
+    setRing("ring-ram", host.ram_percent ?? 0);
 
-    setText("m-disk-text", `${host.disk_used_gb ?? 0} / ${host.disk_total_gb ?? 0} GB (${host.disk_percent ?? 0}%)`);
-    setBar("m-disk-bar", host.disk_percent ?? 0);
+    setText("m-disk-pct", `${host.disk_percent ?? 0}%`);
+    setText("m-disk-text", `${host.disk_used_gb ?? 0} / ${host.disk_total_gb ?? 0} GB`);
+    setRing("ring-disk", host.disk_percent ?? 0);
 
     const tempEl = document.getElementById("m-cpu-temp");
+    const tempRing = document.getElementById("ring-temp");
+    const tempState = host.cpu_temp_state || "unknown";
     if (tempEl) {
       tempEl.textContent = host.cpu_temp_c !== null && host.cpu_temp_c !== undefined
-        ? `${host.cpu_temp_c.toFixed(1)} °C`
-        : "Not exposed";
-      tempEl.className = `mono stat-value temp-${host.cpu_temp_state || "unknown"}`;
+        ? `${host.cpu_temp_c.toFixed(1)}°`
+        : "N/A";
+      tempEl.className = `mono ring-value temp-${tempState}`;
+    }
+    if (tempRing) {
+      tempRing.setAttribute("class", `ring-progress ring-temp-${tempState}`);
+      const tempPct = host.cpu_temp_c !== null && host.cpu_temp_c !== undefined
+        ? (host.cpu_temp_c / 90.0) * 100
+        : 0;
+      setRing("ring-temp", tempPct);
     }
 
     setText("m-uptime", host.uptime_human || "0m");
@@ -76,8 +88,8 @@
     }
 
     const commonScales = {
-      x: { ticks: { color: "#8ea2c6" }, grid: { color: "rgba(142, 162, 198, 0.08)" } },
-      y: { beginAtZero: true, ticks: { color: "#8ea2c6" }, grid: { color: "rgba(142, 162, 198, 0.1)" } },
+      x: { ticks: { color: "#8ea2c6", maxTicksLimit: 8 }, grid: { color: "rgba(142, 162, 198, 0.07)" } },
+      y: { beginAtZero: true, ticks: { color: "#8ea2c6" }, grid: { color: "rgba(142, 162, 198, 0.09)" } },
     };
 
     const dnsCanvas = document.getElementById("dns-history-chart");
@@ -117,26 +129,29 @@
 
     const trafficCanvas = document.getElementById("traffic-live-chart");
     if (trafficCanvas) {
+      const points = data.traffic_history || [];
       trafficChart = new window.Chart(trafficCanvas, {
         type: "line",
         data: {
-          labels: trafficLabels,
+          labels: points.map((p) => p.label),
           datasets: [
             {
               label: "Download (KB/s)",
-              data: trafficDown,
+              data: points.map((p) => p.down),
               borderColor: "#09e0a3",
               backgroundColor: "rgba(9, 224, 163, 0.14)",
+              pointRadius: 0,
               fill: true,
-              tension: 0.3,
+              tension: 0.35,
             },
             {
               label: "Upload (KB/s)",
-              data: trafficUp,
+              data: points.map((p) => p.up),
               borderColor: "#38b6ff",
               backgroundColor: "rgba(56, 182, 255, 0.12)",
+              pointRadius: 0,
               fill: true,
-              tension: 0.3,
+              tension: 0.35,
             },
           ],
         },
@@ -151,26 +166,21 @@
     }
   }
 
-  function pushTrafficPoint(host) {
-    const nowLabel = new Date().toLocaleTimeString([], { hour12: false });
-    trafficLabels.push(nowLabel);
-    trafficDown.push(host.download_kbps ?? 0);
-    trafficUp.push(host.upload_kbps ?? 0);
-
-    if (trafficLabels.length > MAX_TRAFFIC_POINTS) {
-      trafficLabels.shift();
-      trafficDown.shift();
-      trafficUp.shift();
+  function updateCharts(data) {
+    if (dnsChart) {
+      const history = data.history || [];
+      dnsChart.data.labels = history.map((b) => b.label);
+      dnsChart.data.datasets[0].data = history.map((b) => b.total);
+      dnsChart.data.datasets[1].data = history.map((b) => b.blocked);
+      dnsChart.update();
     }
-    if (trafficChart) trafficChart.update();
-  }
-
-  function updateDnsChart(history) {
-    if (!dnsChart) return;
-    dnsChart.data.labels = history.map((b) => b.label);
-    dnsChart.data.datasets[0].data = history.map((b) => b.total);
-    dnsChart.data.datasets[1].data = history.map((b) => b.blocked);
-    dnsChart.update();
+    if (trafficChart) {
+      const points = data.traffic_history || [];
+      trafficChart.data.labels = points.map((p) => p.label);
+      trafficChart.data.datasets[0].data = points.map((p) => p.down);
+      trafficChart.data.datasets[1].data = points.map((p) => p.up);
+      trafficChart.update();
+    }
   }
 
   async function refresh() {
@@ -180,15 +190,13 @@
       if (!res.ok) return;
       const fresh = await res.json();
       updateDom(fresh);
-      pushTrafficPoint(fresh.host || {});
-      updateDnsChart(fresh.history || []);
+      updateCharts(fresh);
     } catch (_err) {
-      // Ignore transient network hiccups; next tick will retry.
+      // Ignore transient hiccups; next tick retries.
     }
   }
 
   updateDom(initial);
   initCharts(initial);
-  pushTrafficPoint(initial.host || {});
   window.setInterval(refresh, 3000);
 })();

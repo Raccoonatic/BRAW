@@ -6,18 +6,20 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 22:22:38 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 22:23:54 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/24 01:20:51 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
 
-"""Live Raspberry Pi hardware vitals and non-blocking network traffic metrics."""
+"""Live Raspberry Pi hardware vitals and persistent 3-minute network traffic metrics."""
 
 from __future__ import annotations
 
 import threading
 import time
+from collections import deque
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from typing import Any
 
 import psutil
@@ -29,6 +31,9 @@ from braw.core.network import (
 )
 from braw.core.network_parsers import calculate_throughput_kbps
 from braw.core.system import read_cpu_temperature
+
+TRAFFIC_WINDOW_POINTS = 60  # 60 points * 3 seconds = 3 minutes of rolling history
+TRAFFIC_SAMPLE_INTERVAL = 3.0
 
 
 @dataclass(frozen=True)
@@ -83,14 +88,23 @@ def classify_cpu_temp(temp_c: float | None) -> str:
 
 
 class TrafficTracker:
-    """Remembers the last RX/TX byte sample to calculate live KB/s without sleeping."""
+    """Tracks live KB/s and keeps a persistent 3-minute rolling history in memory."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        max_points: int = TRAFFIC_WINDOW_POINTS,
+        interval_seconds: float = TRAFFIC_SAMPLE_INTERVAL,
+    ) -> None:
         self._lock = threading.Lock()
+        self._interval = interval_seconds
         self._last_sample: tuple[str, float, int, int] | None = None
+        self._history: deque[dict[str, Any]] = deque(maxlen=max_points)
+        self._stop_event = threading.Event()
+        self._thread: threading.Thread | None = None
 
     def sample(self, interface: str | None) -> tuple[float, float]:
-        """Return (download_kbps, upload_kbps) since the previous call."""
+        """Compute (download_kbps, upload_kbps) since the last read and append to history."""
         if not interface:
             return (0.0, 0.0)
 
@@ -99,20 +113,64 @@ class TrafficTracker:
             return (0.0, 0.0)
 
         now = time.monotonic()
+        label = datetime.now().strftime("%H:%M:%S")
+
         with self._lock:
             prev = self._last_sample
             self._last_sample = (interface, now, counters.rx_bytes, counters.tx_bytes)
 
-        if prev is None or prev[0] != interface:
-            return (0.0, 0.0)
+            if prev is None or prev[0] != interface:
+                down_kbps, up_kbps = (0.0, 0.0)
+            else:
+                down_kbps, up_kbps = calculate_throughput_kbps(
+                    rx_before=prev[2],
+                    tx_before=prev[3],
+                    rx_after=counters.rx_bytes,
+                    tx_after=counters.tx_bytes,
+                    elapsed_seconds=now - prev[1],
+                )
 
-        return calculate_throughput_kbps(
-            rx_before=prev[2],
-            tx_before=prev[3],
-            rx_after=counters.rx_bytes,
-            tx_after=counters.tx_bytes,
-            elapsed_seconds=now - prev[1],
-        )
+            self._history.append({"label": label, "down": down_kbps, "up": up_kbps})
+            return (down_kbps, up_kbps)
+
+    def get_history(self) -> list[dict[str, Any]]:
+        """Return a snapshot of the last 3 minutes of recorded traffic points."""
+        with self._lock:
+            return list(self._history)
+
+    def get_latest(self) -> tuple[float, float]:
+        """Return the most recent (download_kbps, upload_kbps) without forcing a new read."""
+        with self._lock:
+            if not self._history:
+                return (0.0, 0.0)
+            last = self._history[-1]
+            return (float(last["down"]), float(last["up"]))
+
+    def start_background(self) -> None:
+        """Start a lightweight background thread sampling every 3 seconds."""
+        with self._lock:
+            if self._thread is not None and self._thread.is_alive():
+                return
+            self._stop_event.clear()
+            self._thread = threading.Thread(
+                target=self._run_loop,
+                daemon=True,
+                name="braw-traffic-sampler",
+            )
+            self._thread.start()
+
+    def stop_background(self) -> None:
+        self._stop_event.set()
+
+    def _run_loop(self) -> None:
+        while not self._stop_event.is_set():
+            try:
+                net = discover_network(check_gateway=False)
+                if net.active_interface:
+                    self.sample(net.active_interface)
+            except Exception:
+                pass
+            self._stop_event.wait(self._interval)
 
 
 def collect_host_metrics(tracker: TrafficTracker) -> HostMetrics:
@@ -128,7 +186,12 @@ def collect_host_metrics(tracker: TrafficTracker) -> HostMetrics:
     net = discover_network(check_gateway=False)
     iface = net.active_interface
     link_speed = read_link_speed_mbps(iface) if iface else None
-    down_kbps, up_kbps = tracker.sample(iface)
+
+    # Use background history if already running; otherwise take an immediate sample.
+    if tracker.get_history():
+        down_kbps, up_kbps = tracker.get_latest()
+    else:
+        down_kbps, up_kbps = tracker.sample(iface)
 
     return HostMetrics(
         cpu_percent=cpu_pct,

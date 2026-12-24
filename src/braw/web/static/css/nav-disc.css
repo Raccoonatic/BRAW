@@ -1,0 +1,292 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                   ▒▓              ▓▒       */
+/*   nav-disc.css                                   ▒▒ ▓▓▓        ▓▓▓ ▒▒      */
+/*                                                  ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒      */
+/*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
+/*                                                   ███████░░░░███████       */
+/*   Created: 2026/12/24 01:32:20 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
+/*   Updated: 2026/12/24 01:32:46 by Mapache            ▒ ░██  ██░ ▒          */
+/*                                                         ██████             */
+/*                                                                            */
+/* ************************************************************************** */
+
+/* BRAW — Reverse-mound circular nav disc, centered drawer, corner logo & page fades */
+
+/* Smooth fade-in / fade-out between pages */
+.braw-main {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+body.page-ready .braw-main {
+  opacity: 1;
+  transform: translateY(0);
+}
+body.page-leaving .braw-main {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+/* Compact Top Reverse-Mound Navigation Shell */
+.braw-disc-mount {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  width: min(440px, 92vw);
+  height: 62px;
+  margin: 0 auto;
+  padding: 0 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, rgba(5, 10, 24, 0.92) 0%, rgba(10, 18, 38, 0.74) 100%);
+  backdrop-filter: blur(var(--blur-nav));
+  -webkit-backdrop-filter: blur(var(--blur-nav));
+  border: 1px solid rgba(142, 162, 198, 0.16);
+  border-top: none;
+  border-radius: 0 0 38px 38px;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.55),
+    inset 0 -1px 16px rgba(56, 182, 255, 0.12);
+  overflow: hidden;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+/* Soft upward glow mound ("nudge") anchored beneath the dead-center active item */
+.braw-disc-mount::after {
+  content: "";
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 112px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(9, 224, 163, 0.62) 0%,
+    rgba(56, 182, 255, 0.34) 48%,
+    rgba(5, 8, 20, 0) 76%
+  );
+  filter: blur(3px);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Dense oceanic fog mask along the left & right edges of the disc */
+.disc-viewport {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  perspective: 520px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 20%, #000 80%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 20%, #000 80%, transparent 100%);
+}
+
+/* Circular disc items positioned dynamically around dead center */
+.disc-item {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.65rem;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.96rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  z-index: 2;
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s ease,
+    filter 0.35s ease,
+    color 0.25s ease,
+    text-shadow 0.25s ease;
+}
+
+/* Dead-center active tab */
+.disc-item[data-slot="0"] {
+  transform: translate(-50%, -50%) translateZ(0) scale(1.06);
+  opacity: 1;
+  filter: blur(0);
+  color: var(--text-primary);
+  text-shadow: 0 0 16px rgba(9, 224, 163, 0.52);
+  z-index: 4;
+}
+
+/* Left & right tabs curving backward into fog */
+.disc-item[data-slot="-1"] {
+  transform: translate(calc(-50% - 116px), -50%) rotateY(34deg) scale(0.82);
+  opacity: 0.48;
+  filter: blur(1.4px);
+  color: var(--text-muted);
+  z-index: 3;
+}
+.disc-item[data-slot="1"] {
+  transform: translate(calc(-50% + 116px), -50%) rotateY(-34deg) scale(0.82);
+  opacity: 0.48;
+  filter: blur(1.4px);
+  color: var(--text-muted);
+  z-index: 3;
+}
+.disc-item[data-slot="-1"]:hover,
+.disc-item[data-slot="1"]:hover {
+  opacity: 0.82;
+  filter: blur(0.45px);
+  color: var(--text-primary);
+  text-shadow: 0 0 12px rgba(56, 182, 255, 0.45);
+}
+
+/* Far side of the endless circle — submerged in fog until spun forward */
+.disc-item[data-slot="2"] {
+  transform: translate(-50%, -50%) translateZ(-90px) scale(0.58);
+  opacity: 0;
+  filter: blur(5px);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Subtle left/right spin arrows for mouse clicks without a scroll wheel */
+.disc-arrow {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: rgba(142, 162, 198, 0.55);
+  cursor: pointer;
+  z-index: 5;
+  transition: color 0.2s ease, text-shadow 0.2s ease, transform 0.2s ease;
+}
+.disc-arrow:hover {
+  color: var(--accent-cyan);
+  text-shadow: 0 0 12px rgba(56, 182, 255, 0.7);
+  transform: scale(1.12);
+}
+
+/* Glowing unread indicator dot on Notice tab */
+.notice-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--status-warning);
+  box-shadow: 0 0 8px var(--status-warning);
+}
+
+/* Centered Expanding Hamburger Menu Overlay */
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: rgba(3, 6, 16, 0.62);
+  backdrop-filter: blur(var(--blur-overlay));
+  -webkit-backdrop-filter: blur(var(--blur-overlay));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+.menu-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.menu-drawer {
+  width: min(360px, 90vw);
+  padding: 1.5rem;
+  background: var(--surface-modal);
+  border: 1px solid rgba(56, 182, 255, 0.26);
+  border-radius: 22px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 36px rgba(29, 107, 255, 0.16);
+  transform: scale(0.88);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  display: grid;
+  gap: 0.65rem;
+  text-align: center;
+}
+.menu-overlay.open .menu-drawer {
+  transform: scale(1);
+}
+
+.menu-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 0.9rem;
+  margin-bottom: 0.3rem;
+  border-radius: 14px;
+  background: rgba(5, 9, 22, 0.62);
+}
+.menu-action {
+  width: 100%;
+  padding: 0.78rem 1rem;
+  border-radius: 14px;
+  border: none;
+  background: rgba(29, 107, 255, 0.08);
+  color: var(--text-primary);
+  text-decoration: none;
+  font-size: 0.96rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease, transform 0.18s ease;
+}
+.menu-action:hover {
+  background: rgba(56, 182, 255, 0.16);
+  box-shadow: 0 0 22px rgba(56, 182, 255, 0.28);
+  transform: translateY(-1px);
+}
+.menu-action-mint { color: var(--accent-mint); }
+.menu-action-mint:hover { box-shadow: 0 0 22px rgba(9, 224, 163, 0.32); }
+.menu-action-danger { color: var(--status-danger); background: rgba(255, 26, 140, 0.08); }
+.menu-action-danger:hover { background: rgba(255, 26, 140, 0.16); box-shadow: 0 0 22px rgba(255, 26, 140, 0.32); }
+
+/* Floating Bottom-Left Brand Logo Overlay (Fades Out on Hover) */
+.braw-corner-logo {
+  position: fixed;
+  left: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 35;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  opacity: 0.86;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.braw-corner-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 12px rgba(9, 224, 163, 0.28));
+  pointer-events: none;
+}
+.braw-corner-logo:hover {
+  opacity: 0;
+  transform: scale(0.92);
+}
+
+@media (max-width: 480px) {
+  .disc-item[data-slot="-1"] { transform: translate(calc(-50% - 94px), -50%) rotateY(36deg) scale(0.78); }
+  .disc-item[data-slot="1"]  { transform: translate(calc(-50% + 94px), -50%) rotateY(-36deg) scale(0.78); }
+  .braw-corner-logo { width: 42px; height: 42px; left: 0.85rem; bottom: 0.85rem; }
+}

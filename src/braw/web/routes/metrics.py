@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 22:23:24 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 22:23:52 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/24 01:20:50 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -37,6 +37,7 @@ def _build_metrics_payload() -> dict[str, Any]:
     return {
         "pihole": summary.to_dict(),
         "history": history,
+        "traffic_history": tracker.get_history(),
         "host": host.to_dict(),
     }
 

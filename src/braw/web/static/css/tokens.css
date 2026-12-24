@@ -6,15 +6,15 @@
 /*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
 /*                                                   ███████░░░░███████       */
 /*   Created: 2026/12/23 21:32:54 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
-/*   Updated: 2026/12/23 21:33:42 by Mapache            ▒ ░██  ██░ ▒          */
+/*   Updated: 2026/12/24 00:47:05 by Mapache            ▒ ░██  ██░ ▒          */
 /*                                                         ██████             */
 /*                                                                            */
 /* ************************************************************************** */
 
 :root {
   /* Deep Space-Ocean Backdrop */
-  --bg-abyss-top: #050814;
-  --bg-abyss-bottom: #081124;
+  --bg-abyss-top: #020308;
+  --bg-abyss-bottom: #040712;
 
   /* Frosted Glass Surfaces */
   --surface-glass: rgba(11, 19, 38, 0.68);

@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:31:36 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 23:15:05 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/24 01:25:02 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -82,6 +82,8 @@ def create_app(
     job_manager.recover_stale_jobs()
 
     pihole = pihole_client or PiholeClient(dry_run=effective_dry_run)
+    traffic_tracker = TrafficTracker()
+    traffic_tracker.start_background()
     terminal_manager = TerminalSessionManager(
         dry_run=effective_dry_run,
         dry_run_verifier=lambda pw: verify_login(resolved_paths, pw),
@@ -100,7 +102,7 @@ def create_app(
         BRAW_STORE=store,
         BRAW_JOBS=job_manager,
         BRAW_PIHOLE=pihole,
-        BRAW_TRAFFIC_TRACKER=TrafficTracker(),
+        BRAW_TRAFFIC_TRACKER=traffic_tracker,
         BRAW_TERMINAL=terminal_manager,
         BRAW_DRY_RUN=effective_dry_run,
     )
@@ -128,6 +130,7 @@ def create_app(
             "pihole_blocking": pihole_blocking,
             "pihole_admin_url": f"http://{host_only}/admin",
             "dry_run_mode": effective_dry_run,
+            "ambient_fx_enabled": bool(store.get_state("ambient_fx_enabled", True)),
         }
 
     app.register_blueprint(panel_bp)
