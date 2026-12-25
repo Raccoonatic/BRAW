@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/25 17:23:26 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 17:23:28 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 18:41:06 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -25,6 +25,7 @@ from braw.core.system import write_json_atomic
 from braw.core.updater import (
     RemoteCommitInfo,
     check_for_braw_update,
+    read_installed_version,
     run_braw_update,
     validate_git_ref,
 )
@@ -81,3 +82,7 @@ def test_updating_braw_faq_article_loads_cleanly() -> None:
     assert article is not None
     assert "braw update" in article.html_body
     assert "{{" not in article.html_body
+
+def test_read_installed_version_handles_permission_error(tmp_path: Path) -> None:
+    with patch.object(Path, "is_file", side_effect=PermissionError("Permission denied")):
+        assert read_installed_version(tmp_path) == {}

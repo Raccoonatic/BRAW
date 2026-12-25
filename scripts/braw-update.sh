@@ -7,7 +7,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/25 17:05:00 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 17:22:39 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 18:40:24 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -162,6 +162,7 @@ os.chmod(tmp, 0o644)
 os.replace(tmp, target)
 PY
 chown braw:braw "${STATE_DIR}/version.json" 2>/dev/null || true
+install -m 644 -o root -g braw "${STATE_DIR}/version.json" "${APP_DIR}/version.json" || true
 
 # Clean up backup after every step succeeded.
 rm -rf "${BACKUP_DIR}"

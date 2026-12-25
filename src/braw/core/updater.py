@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/25 17:08:00 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 17:22:38 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 18:39:58 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -27,6 +27,8 @@ from typing import Any
 
 DEFAULT_REPO = "Raccoonatic/BRAW"
 DEFAULT_BRANCH = "main"
+PRODUCTION_STATE_DIR = Path("/var/lib/pihole-deployer")
+PRODUCTION_VERSION_FILE = Path("/opt/pihole-deployer/version.json")
 PRODUCTION_UPDATE_SCRIPT = Path("/opt/pihole-deployer/scripts/braw-update.sh")
 REF_RE = re.compile(r"^[a-zA-Z0-9._/-]{1,64}$")
 
@@ -69,14 +71,20 @@ def validate_git_ref(ref: str) -> str:
 
 
 def read_installed_version(state_dir: Path) -> dict[str, Any]:
-    """Load /var/lib/pihole-deployer/version.json if present."""
-    version_file = state_dir / "version.json"
-    if not version_file.is_file():
-        return {}
-    try:
-        return json.loads(version_file.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
+    """Load installed BRAW commit metadata safely without failing on restricted permissions."""
+    candidates = [state_dir / "version.json"]
+    if state_dir == PRODUCTION_STATE_DIR:
+        candidates.append(PRODUCTION_VERSION_FILE)
+
+    for version_file in candidates:
+        try:
+            if version_file.is_file():
+                data = json.loads(version_file.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return data
+        except (OSError, json.JSONDecodeError):
+            continue
+    return {}
 
 
 def fetch_latest_github_commit(
