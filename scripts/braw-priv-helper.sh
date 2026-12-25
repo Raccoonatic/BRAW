@@ -7,7 +7,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:06:34 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 10:58:20 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 12:43:59 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -141,6 +141,8 @@ case "${ACTION}" in
     fi
 
     bash "${TMP_INSTALLER}" --unattended
+    # Default Pi-hole v6's native admin interface to High-Contrast Dark mode.
+    pihole-FTL --config webserver.interface.theme "high-contrast-dark" || true
     # Grant the restricted braw service user read-only group access to Pi-hole DBs.
     id -u braw >/dev/null 2>&1 && getent group pihole >/dev/null 2>&1 && usermod -aG pihole braw || true
     ;;

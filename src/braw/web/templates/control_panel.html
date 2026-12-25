@@ -5,8 +5,8 @@
 <!--                                                ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒    -->
 <!-- By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█     -->
 <!--                                                 ███████░░░░███████     -->
-<!-- Created: 2026/12/23 22:07:50 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░    -->
-<!-- Updated: 2026/12/23 22:07:54 by Mapache            ▒ ░██  ██░ ▒        -->
+<!-- Created: 2026/12/25 15:12:49 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░    -->
+<!-- Updated: 2026/12/25 15:13:09 by Mapache            ▒ ░██  ██░ ▒        -->
 <!--                                                       ██████           -->
 <!--                                                                        -->
 <!-- ********************************************************************** -->
@@ -15,217 +15,419 @@
 {% block title %}BRAW — Control Panel{% endblock %}
 
 {% block content %}
+{% set raw_pct = summary.percent_blocked_24h | float %}
+{% set clamped_pct = 0.0 if raw_pct < 0 else (100.0 if raw_pct > 100 else raw_pct) %}
+{% set ring_circ = 351.86 %}
+{% set ring_offset = (ring_circ * (1.0 - clamped_pct / 100.0)) | round(2) %}
+
 <div class="stack">
-  <!-- Hero Controls -->
-  <section class="glass-card">
-    <div class="row-between" style="margin-bottom:1rem;">
-      <div>
-        <h1 style="margin:0 0 0.25rem;">Control Panel</h1>
-        <p class="muted" style="margin:0;">
-          All actions sync directly with Pi-hole — changes here appear immediately in Pi-hole's native UI.
-        </p>
-      </div>
-      <div class="row">
-        <a class="btn btn-ghost" href="{{ url_for('panel.home', view='setup') }}">Setup & Router Guide</a>
-        <a class="btn btn-ghost" href="{{ pihole_admin_url }}" target="_blank" rel="noopener noreferrer">Open Pi-hole Admin ↗</a>
+  <!-- 1. 24-Hour Snapshot (New Top Section) -->
+  <section class="glass-card snapshot-hero">
+    <h1 class="section-title-center">24-Hour Snapshot</h1>
+
+    <div class="ring-wrap ring-wrap-lg" aria-label="{{ summary.percent_blocked_24h }}% of DNS queries blocked in the last 24 hours">
+      <svg class="ring-svg" viewBox="0 0 132 132" aria-hidden="true">
+        <circle class="ring-track" cx="66" cy="66" r="56"></circle>
+        <circle
+          class="ring-progress ring-magenta"
+          cx="66"
+          cy="66"
+          r="56"
+          stroke-dasharray="{{ ring_circ }}"
+          stroke-dashoffset="{{ ring_offset }}"
+        ></circle>
+      </svg>
+      <div class="ring-center">
+        <span class="ring-value-lg mono">{{ summary.percent_blocked_24h }}%</span>
+        <span class="ring-sub">Blocked</span>
       </div>
     </div>
 
-    <div class="row" style="margin-bottom:1rem;">
-      <form method="post" action="{{ url_for('panel.toggle_blocking') }}" data-braw-lock="true" data-lock-title="Enabling Ad-Blocking">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="action" value="enable">
-        <button type="submit" class="btn btn-primary">Enable Blocking</button>
-      </form>
-
-      <form method="post" action="{{ url_for('panel.toggle_blocking') }}" data-braw-lock="true" data-lock-title="Disabling Ad-Blocking">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="action" value="disable">
-        <button type="submit" class="btn btn-danger">Disable Blocking</button>
-      </form>
-
-      {% for dur in ["5m", "15m", "30m", "1h"] %}
-      <form method="post" action="{{ url_for('panel.toggle_blocking') }}" data-braw-lock="true" data-lock-title="Pausing Ad-Blocking ({{ dur }})">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="action" value="disable">
-        <input type="hidden" name="duration" value="{{ dur }}">
-        <button type="submit" class="btn btn-warning btn-sm">Pause {{ dur }}</button>
-      </form>
-      {% endfor %}
-    </div>
-
-    <div class="row">
-      <form method="post" action="{{ url_for('panel.run_gravity') }}" data-braw-lock="true" data-lock-title="Updating Gravity Blocklists">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="btn">Update Gravity</button>
-      </form>
-
-      <form method="post" action="{{ url_for('panel.restart_dns') }}" data-braw-lock="true" data-lock-title="Restarting DNS Engine">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="btn">Restart DNS</button>
-      </form>
-
-      <form method="post" action="{{ url_for('panel.reboot_pi') }}" data-braw-reboot="true">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="btn btn-danger">Reboot Pi</button>
-      </form>
+    <div class="snapshot-metrics">
+      <div class="snapshot-metric">
+        <div class="muted snapshot-metric-label">Blocked Queries</div>
+        <div class="mono snapshot-metric-val">{{ summary.blocked_queries_24h }}</div>
+      </div>
+      <div class="snapshot-metric">
+        <div class="muted snapshot-metric-label">Total Queries</div>
+        <div class="mono snapshot-metric-val">{{ summary.total_queries_24h }}</div>
+      </div>
+      <div class="snapshot-metric">
+        <div class="muted snapshot-metric-label">Domains Listed</div>
+        <div class="mono snapshot-metric-val" style="color:var(--accent-mint);">{{ summary.domains_on_blocklists }}</div>
+      </div>
     </div>
   </section>
 
-  <!-- Quick Stats & Router Strip -->
-  <div class="grid-2">
-    <section class="glass-card">
-      <h2 style="margin:0 0 0.75rem; font-size:1.1rem;">24-Hour Snapshot</h2>
-      <div class="row-between">
-        <div><div class="muted">Blocked</div><div class="mono" style="font-size:1.5rem; color:var(--status-danger);">{{ summary.percent_blocked_24h }}%</div></div>
-        <div><div class="muted">Blocked Queries</div><div class="mono" style="font-size:1.3rem;">{{ summary.blocked_queries_24h }}</div></div>
-        <div><div class="muted">Total Queries</div><div class="mono" style="font-size:1.3rem;">{{ summary.total_queries_24h }}</div></div>
-        <div><div class="muted">Domains Listed</div><div class="mono" style="font-size:1.3rem; color:var(--accent-mint);">{{ summary.domains_on_blocklists }}</div></div>
-      </div>
-    </section>
+  <!-- 2. Control Panel (5 Centered Buttons Only) -->
+  <section class="glass-card control-panel-card">
+    <h2 class="section-title-center">Control Panel</h2>
 
-    <section class="glass-card">
-      <h2 style="margin:0 0 0.75rem; font-size:1.1rem;">Router Integration Status</h2>
-      <p class="muted" style="margin:0 0 0.4rem;">
-        <strong>DHCP Reservation:</strong> <span class="mono">{{ router_assessment.dhcp_reservation.status }}</span><br>
-        <strong>DNS Distribution:</strong> <span class="mono">{{ router_assessment.dns_distribution.status }}</span>
-      </p>
-      <p class="muted" style="margin:0;">Pi IP: <span class="mono">{{ network.ipv4_address or 'Unknown' }}</span> • MAC: <span class="mono">{{ network.mac_address or 'Unknown' }}</span></p>
-    </section>
-  </div>
+    <!-- Hidden form submitted when Enable Blocking is confirmed -->
+    <form id="form-enable-blocking" method="post" action="{{ url_for('panel.toggle_blocking') }}" data-braw-lock="true" data-lock-title="Enabling Ad-Blocking" style="display:none;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="enable">
+    </form>
 
-  <!-- 10 Most Recently Blocked Sites -->
+    <!-- Hidden form submitted when Reboot Pi is confirmed -->
+    <form id="form-reboot-pi" method="post" action="{{ url_for('panel.reboot_pi') }}" data-braw-reboot="true" data-skip-native-confirm="true" style="display:none;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    </form>
+
+    <!-- Top Row: 2 Larger Primary Action Buttons -->
+    <div class="cp-row-primary">
+      <button
+        id="btn-enable-blocking"
+        type="button"
+        class="btn btn-primary btn-cp-lg"
+        data-currently-blocking="{{ 'true' if pihole_blocking is true else 'false' }}"
+      >
+        Enable Blocking
+      </button>
+
+      <button
+        id="btn-disable-blocking"
+        type="button"
+        class="btn btn-danger btn-cp-lg"
+      >
+        Disable Blocking
+      </button>
+    </div>
+
+    <!-- Bottom Row: 3 Slightly Smaller Maintenance Buttons -->
+    <div class="cp-row-secondary">
+      <form method="post" action="{{ url_for('panel.run_gravity') }}" data-braw-lock="true" data-lock-title="Updating Gravity Blocklists" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-cp-md">Update Gravity</button>
+      </form>
+
+      <form method="post" action="{{ url_for('panel.restart_dns') }}" data-braw-lock="true" data-lock-title="Restarting DNS Engine" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-cp-md">Restart DNS</button>
+      </form>
+
+      <button id="btn-reboot-pi" type="button" class="btn btn-cp-md">
+        Reboot Pi
+      </button>
+    </div>
+  </section>
+
+  <!-- 3. Recently Blocked Sites (5 by default -> Show more up to 20) -->
   <section class="glass-card">
-    <h2 style="margin:0 0 0.75rem; font-size:1.15rem;">10 Most Recently Blocked Sites</h2>
+    <h2 style="margin:0 0 0.75rem; font-size:1.15rem;">Recently Blocked Sites</h2>
     {% if recent_blocked %}
-    <table class="braw-table">
-      <thead>
-        <tr><th>Time (UTC)</th><th>Blocked Domain</th><th>Client</th><th>Action</th></tr>
-      </thead>
-      <tbody>
-        {% for item in recent_blocked %}
-        <tr>
-          <td class="mono muted">{{ item.timestamp_utc }}</td>
-          <td class="mono">{{ item.domain }}</td>
-          <td class="mono muted">{{ item.client }}</td>
-          <td>
-            <form method="post" action="{{ url_for('panel.manage_domain') }}" style="margin:0;">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="list_type" value="allow">
-              <input type="hidden" name="operation" value="add">
-              <input type="hidden" name="domain" value="{{ item.domain }}">
-              <button type="submit" class="btn btn-sm">Allow</button>
-            </form>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="table-scroll">
+      <table class="braw-table">
+        <thead>
+          <tr><th>Time (UTC)</th><th>Blocked Domain</th><th>Client</th><th>Action</th></tr>
+        </thead>
+        <tbody id="recent-blocked-tbody">
+          {% for item in recent_blocked %}
+          <tr class="{% if loop.index > 5 %}extra-row hidden-row{% endif %}">
+            <td class="mono muted cell-nowrap">{{ item.timestamp_utc }}</td>
+            <td class="mono cell-domain">{{ item.domain }}</td>
+            <td class="mono muted" title="{{ item.client }}">{{ item.client_display or item.client }}</td>
+            <td>
+              <form method="post" action="{{ url_for('panel.manage_domain') }}" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="list_type" value="allow">
+                <input type="hidden" name="operation" value="add">
+                <input type="hidden" name="domain" value="{{ item.domain }}">
+                <button type="submit" class="btn btn-sm">Allow</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if recent_blocked | length > 5 %}
+      <div class="table-more-wrap">
+        <button type="button" class="btn btn-ghost btn-sm" data-toggle-rows="recent-blocked-tbody" data-expanded="false">
+          Show more ({{ recent_blocked | length }} recent)
+        </button>
+      </div>
+    {% endif %}
     {% else %}
       <p class="muted" style="margin:0;">No blocked DNS queries recorded yet (or running in local dev sandbox).</p>
     {% endif %}
   </section>
 
-  <!-- Allowlist & Denylist -->
+  <!-- 4. Recently Allowed Sites (5 by default -> Show more up to 20, Block action) -->
+  <section class="glass-card">
+    <h2 style="margin:0 0 0.75rem; font-size:1.15rem;">Recently Allowed Sites</h2>
+    {% if recent_allowed %}
+    <div class="table-scroll">
+      <table class="braw-table">
+        <thead>
+          <tr><th>Time (UTC)</th><th>Allowed Domain</th><th>Client</th><th>Action</th></tr>
+        </thead>
+        <tbody id="recent-allowed-tbody">
+          {% for item in recent_allowed %}
+          <tr class="{% if loop.index > 5 %}extra-row hidden-row{% endif %}">
+            <td class="mono muted cell-nowrap">{{ item.timestamp_utc }}</td>
+            <td class="mono cell-domain">{{ item.domain }}</td>
+            <td class="mono muted" title="{{ item.client }}">{{ item.client_display or item.client }}</td>
+            <td>
+              <form method="post" action="{{ url_for('panel.manage_domain') }}" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="list_type" value="deny">
+                <input type="hidden" name="operation" value="add">
+                <input type="hidden" name="domain" value="{{ item.domain }}">
+                <button type="submit" class="btn btn-danger btn-sm">Block</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if recent_allowed | length > 5 %}
+      <div class="table-more-wrap">
+        <button type="button" class="btn btn-ghost btn-sm" data-toggle-rows="recent-allowed-tbody" data-expanded="false">
+          Show more ({{ recent_allowed | length }} recent)
+        </button>
+      </div>
+    {% endif %}
+    {% else %}
+      <p class="muted" style="margin:0;">No allowed DNS queries recorded yet (or running in local dev sandbox).</p>
+    {% endif %}
+  </section>
+
+  <!-- 5. Allowlist & Denylist (Collapsible Show Dropdowns) -->
   <div class="grid-2">
     <section class="glass-card">
-      <h2 style="margin:0 0 0.5rem; font-size:1.1rem;">Allowlist (Always Permit)</h2>
-      <form method="post" action="{{ url_for('panel.manage_domain') }}" class="row" style="margin-bottom:0.85rem;">
+      <h2 style="margin:0 0 0.6rem; font-size:1.1rem;">Allowlist (Always Permit)</h2>
+      <form method="post" action="{{ url_for('panel.manage_domain') }}" class="inline-form" style="margin-bottom:0.85rem;">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="list_type" value="allow">
         <input type="hidden" name="operation" value="add">
         <input class="braw-input" style="flex:1; margin:0;" type="text" name="domain" placeholder="example.com" required>
         <button type="submit" class="btn btn-primary btn-sm">Add</button>
       </form>
-      {% if lists.allowlist %}
-      <table class="braw-table">
-        <tbody>
-          {% for row in lists.allowlist %}
-          <tr>
-            <td class="mono">{{ row.domain }}</td>
-            <td style="text-align:right;">
-              <form method="post" action="{{ url_for('panel.manage_domain') }}" style="margin:0;">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="list_type" value="allow">
-                <input type="hidden" name="operation" value="remove">
-                <input type="hidden" name="domain" value="{{ row.domain }}">
-                <button type="submit" class="btn btn-danger btn-sm">Remove</button>
-              </form>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      {% else %}
-        <p class="muted" style="margin:0;">No custom allowed domains yet.</p>
-      {% endif %}
+
+      <details class="list-dropdown">
+        <summary>Show ({{ lists.allowlist | length }})</summary>
+        <div class="list-dropdown-body">
+          {% if lists.allowlist %}
+          <div class="table-scroll">
+            <table class="braw-table">
+              <tbody>
+                {% for row in lists.allowlist %}
+                <tr>
+                  <td class="mono cell-domain">{{ row.domain }}</td>
+                  <td style="text-align:right;">
+                    <form method="post" action="{{ url_for('panel.manage_domain') }}" style="margin:0;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="list_type" value="allow">
+                      <input type="hidden" name="operation" value="remove">
+                      <input type="hidden" name="domain" value="{{ row.domain }}">
+                      <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                    </form>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+            <p class="muted" style="margin:0;">No custom allowed domains yet.</p>
+          {% endif %}
+        </div>
+      </details>
     </section>
 
     <section class="glass-card">
-      <h2 style="margin:0 0 0.5rem; font-size:1.1rem;">Denylist (Always Block)</h2>
-      <form method="post" action="{{ url_for('panel.manage_domain') }}" class="row" style="margin-bottom:0.85rem;">
+      <h2 style="margin:0 0 0.6rem; font-size:1.1rem;">Denylist (Always Block)</h2>
+      <form method="post" action="{{ url_for('panel.manage_domain') }}" class="inline-form" style="margin-bottom:0.85rem;">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="list_type" value="deny">
         <input type="hidden" name="operation" value="add">
         <input class="braw-input" style="flex:1; margin:0;" type="text" name="domain" placeholder="ads.example.com" required>
         <button type="submit" class="btn btn-danger btn-sm">Block</button>
       </form>
-      {% if lists.denylist %}
-      <table class="braw-table">
-        <tbody>
-          {% for row in lists.denylist %}
-          <tr>
-            <td class="mono">{{ row.domain }}</td>
-            <td style="text-align:right;">
-              <form method="post" action="{{ url_for('panel.manage_domain') }}" style="margin:0;">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="list_type" value="deny">
-                <input type="hidden" name="operation" value="remove">
-                <input type="hidden" name="domain" value="{{ row.domain }}">
-                <button type="submit" class="btn btn-sm">Remove</button>
-              </form>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      {% else %}
-        <p class="muted" style="margin:0;">No custom blocked domains yet.</p>
-      {% endif %}
+
+      <details class="list-dropdown">
+        <summary>Show ({{ lists.denylist | length }})</summary>
+        <div class="list-dropdown-body">
+          {% if lists.denylist %}
+          <div class="table-scroll">
+            <table class="braw-table">
+              <tbody>
+                {% for row in lists.denylist %}
+                <tr>
+                  <td class="mono cell-domain">{{ row.domain }}</td>
+                  <td style="text-align:right;">
+                    <form method="post" action="{{ url_for('panel.manage_domain') }}" style="margin:0;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="list_type" value="deny">
+                      <input type="hidden" name="operation" value="remove">
+                      <input type="hidden" name="domain" value="{{ row.domain }}">
+                      <button type="submit" class="btn btn-sm">Remove</button>
+                    </form>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+            <p class="muted" style="margin:0;">No custom blocked domains yet.</p>
+          {% endif %}
+        </div>
+      </details>
     </section>
   </div>
 
-  <!-- Subscribed Blocklists (Triggers Gravity automatically) -->
+  <!-- 6. Subscribed Blocklists (Collapsible Show Dropdown) -->
   <section class="glass-card">
     <h2 style="margin:0 0 0.35rem; font-size:1.15rem;">Subscribed Blocklists</h2>
     <p class="muted" style="margin:0 0 0.85rem;">Adding or removing a blocklist automatically runs Gravity so changes take effect immediately.</p>
-    <form method="post" action="{{ url_for('panel.manage_blocklist') }}" class="row" style="margin-bottom:1rem;" data-braw-lock="true" data-lock-title="Updating Gravity Blocklists">
+    <form method="post" action="{{ url_for('panel.manage_blocklist') }}" class="inline-form" style="margin-bottom:0.85rem;" data-braw-lock="true" data-lock-title="Updating Gravity Blocklists">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="operation" value="add">
       <input class="braw-input" style="flex:1; margin:0;" type="url" name="url" placeholder="https://example.org/blocklist.txt" required>
-      <button type="submit" class="btn btn-primary">Add & Run Gravity</button>
+      <button type="submit" class="btn btn-primary">Add &amp; Run Gravity</button>
     </form>
-    {% if lists.blocklists %}
-    <table class="braw-table">
-      <tbody>
-        {% for row in lists.blocklists %}
-        <tr>
-          <td class="mono" style="word-break:break-all;">{{ row.address }}</td>
-          <td style="text-align:right;">
-            <form method="post" action="{{ url_for('panel.manage_blocklist') }}" style="margin:0;" data-braw-lock="true" data-lock-title="Updating Gravity Blocklists">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="operation" value="remove">
-              <input type="hidden" name="url" value="{{ row.address }}">
-              <button type="submit" class="btn btn-danger btn-sm">Remove</button>
-            </form>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-      <p class="muted" style="margin:0;">No blocklists loaded yet.</p>
-    {% endif %}
+
+    <details class="list-dropdown">
+      <summary>Show ({{ lists.blocklists | length }})</summary>
+      <div class="list-dropdown-body">
+        {% if lists.blocklists %}
+        <div class="table-scroll">
+          <table class="braw-table">
+            <tbody>
+              {% for row in lists.blocklists %}
+              <tr>
+                <td class="mono" style="word-break:break-all;">{{ row.address }}</td>
+                <td style="text-align:right;">
+                  <form method="post" action="{{ url_for('panel.manage_blocklist') }}" style="margin:0;" data-braw-lock="true" data-lock-title="Updating Gravity Blocklists">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="operation" value="remove">
+                    <input type="hidden" name="url" value="{{ row.address }}">
+                    <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <p class="muted" style="margin:0;">No blocklists loaded yet.</p>
+        {% endif %}
+      </div>
+    </details>
+  </section>
+
+  <!-- 7. General Info, Router Integration Status & Recent Clients (Bottom of Page) -->
+  <section class="glass-card">
+    <h2 style="margin:0 0 0.85rem; font-size:1.15rem;">Network &amp; System Info</h2>
+    <div class="info-grid">
+      <div class="info-box">
+        <div class="info-box-title">Router Integration Status</div>
+        <p class="muted" style="margin:0 0 0.35rem;">
+          <strong>DHCP Reservation:</strong> <span class="mono">{{ router_assessment.dhcp_reservation.status }}</span>
+        </p>
+        <p class="muted" style="margin:0;">
+          <strong>DNS Distribution:</strong> <span class="mono">{{ router_assessment.dns_distribution.status }}</span>
+        </p>
+      </div>
+
+      <div class="info-box">
+        <div class="info-box-title">Raspberry Pi Address</div>
+        <p class="muted" style="margin:0 0 0.35rem;">
+          <strong>Pi IP:</strong> <span class="mono">{{ network.ipv4_address or 'Unknown' }}</span>
+        </p>
+        <p class="muted" style="margin:0;">
+          <strong>MAC:</strong> <span class="mono">{{ network.mac_address or 'Unknown' }}</span>
+        </p>
+      </div>
+    </div>
+
+    <div style="margin-top:1.15rem;">
+      <div class="info-box-title" style="margin-bottom:0.55rem;">Recent Clients (24h)</div>
+      {% if recent_clients %}
+        <div class="client-chips">
+          {% for client in recent_clients %}
+          <div class="client-chip" title="{{ client.ip }} — {{ client.queries }} queries">
+            <span class="client-chip-name">{{ client.display }}</span>
+            {% if client.name and client.name != client.ip %}
+              <span class="client-chip-sub mono">{{ client.ip }}</span>
+            {% endif %}
+            <span class="client-chip-count mono">{{ client.queries }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted" style="margin:0;">No recent client devices recorded yet.</p>
+      {% endif %}
+    </div>
   </section>
 </div>
+{% endblock %}
+
+{% block modals %}
+<!-- Modal 1: Confirm Enable / Resume Blocking -->
+<div id="modal-enable-blocking" class="lock-overlay hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="modal-enable-title">
+  <div class="glass-card action-modal">
+    <h2 id="modal-enable-title" style="margin:0 0 0.45rem;">Enable Ad-Blocking?</h2>
+    <p class="muted" style="margin:0 0 1.25rem; line-height:1.5;">
+      Ad and tracker filtering will resume immediately across all devices using Pi-hole.
+    </p>
+    <div class="modal-actions-row">
+      <button type="button" id="confirm-enable-blocking" class="btn btn-primary">Confirm Enable</button>
+      <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 2: Disable / Pause Blocking Menu (5 Options) -->
+<div id="modal-disable-blocking" class="lock-overlay hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="modal-disable-title">
+  <div class="glass-card action-modal">
+    <h2 id="modal-disable-title" style="margin:0 0 0.45rem;">Disable or Pause Blocking</h2>
+    <p class="muted" style="margin:0 0 1.2rem; line-height:1.5;">
+      Choose how long to turn off ad-blocking. Timed pauses resume automatically.
+    </p>
+
+    <div class="disable-menu-stack">
+      <form method="post" action="{{ url_for('panel.toggle_blocking') }}" data-braw-lock="true" data-lock-title="Disabling Ad-Blocking" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="disable">
+        <button type="submit" class="btn btn-danger" style="width:100%;">Indefinitely</button>
+      </form>
+
+      <div class="pause-grid">
+        {% for dur in ["5m", "15m", "30m", "1h"] %}
+        <form method="post" action="{{ url_for('panel.toggle_blocking') }}" data-braw-lock="true" data-lock-title="Pausing Ad-Blocking ({{ dur }})" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="disable">
+          <input type="hidden" name="duration" value="{{ dur }}">
+          <button type="submit" class="btn btn-warning" style="width:100%;">{{ dur }}</button>
+        </form>
+        {% endfor %}
+      </div>
+
+      <button type="button" class="btn btn-ghost" data-modal-close style="margin-top:0.25rem;">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 3: Confirm Reboot Pi -->
+<div id="modal-reboot-pi" class="lock-overlay hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="modal-reboot-title">
+  <div class="glass-card action-modal">
+    <h2 id="modal-reboot-title" style="margin:0 0 0.45rem;">Reboot Raspberry Pi?</h2>
+    <p class="muted" style="margin:0 0 1.25rem; line-height:1.5;">
+      Local DNS and BRAW will be unavailable for about 45–60 seconds while the Pi restarts, then reconnect automatically.
+    </p>
+    <div class="modal-actions-row">
+      <button type="button" id="confirm-reboot-pi" class="btn btn-danger">Confirm Reboot</button>
+      <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/control-panel.js') }}" defer></script>
 {% endblock %}

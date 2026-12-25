@@ -6,7 +6,7 @@
 /*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
 /*                                                   ███████░░░░███████       */
 /*   Created: 2026/12/24 00:45:32 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
-/*   Updated: 2026/12/24 00:46:13 by Mapache            ▒ ░██  ██░ ▒          */
+/*   Updated: 2026/12/25 12:54:27 by Mapache            ▒ ░██  ██░ ▒          */
 /*                                                         ██████             */
 /*                                                                            */
 /* ************************************************************************** */
@@ -86,21 +86,25 @@
     }
 
     step(dt = 0.016) {
-      if (this.activeEnergy <= 0.0005) return;
+      if (this.activeEnergy <= 0.001) return;
 
       const stepDt = Math.min(0.033, Math.max(0.008, dt));
-      this._applyVorticity(stepDt, 26.0);
-      this._project(12);
+      this._applyVorticity(stepDt, 24.0);
+      this._project(6);
 
       this.u0.set(this.u);
       this.v0.set(this.v);
-      this._advect(1, this.u, this.u0, this.u0, this.v0, stepDt, 0.974, 0.0008);
-      this._advect(2, this.v, this.v0, this.u0, this.v0, stepDt, 0.974, 0.0008);
-      this._project(12);
+      const peakU = this._advect(1, this.u, this.u0, this.u0, this.v0, stepDt, 0.968, 0.0015);
+      const peakV = this._advect(2, this.v, this.v0, this.u0, this.v0, stepDt, 0.968, 0.0015);
+      this._project(6);
 
       this.dye0.set(this.dye);
-      const peak = this._advect(0, this.dye, this.dye0, this.u, this.v, stepDt, 0.955, 0.0025);
-      this.activeEnergy = peak;
+      const peakDye = this._advect(0, this.dye, this.dye0, this.u, this.v, stepDt, 0.95, 0.003);
+      this.activeEnergy = Math.max(peakDye, Math.max(peakU, peakV) * 0.06);
+
+      if (this.activeEnergy <= 0.001) {
+        this.clear();
+      }
     }
 
     /* Sample water velocity, swirl (curl), and wake density at normalized [0..1] coords */

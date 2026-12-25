@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:54:20 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 20:12:40 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 12:43:13 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -137,6 +137,10 @@ def write_bootfs_payload(
     status_src = repo_root / "src" / "braw" / "provisioning" / "status_server.py"
     if status_src.is_file():
         shutil.copy2(status_src, setup_dir / "status_server.py")
+
+    silhouette_src = repo_root / ".assets" / "silhouette.png"
+    if silhouette_src.is_file():
+        shutil.copy2(silhouette_src, setup_dir / "silhouette.png")
 
     shutil.copytree(
         repo_root,

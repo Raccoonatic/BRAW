@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 22:50:19 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 22:51:25 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 16:12:27 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -25,6 +25,26 @@ DEFAULT_FAQ_DIR = Path(__file__).resolve().parents[1] / "web" / "faq"
 TAGS_RE = re.compile(r"<!--\s*tags:\s*([^>]+?)\s*-->", re.IGNORECASE)
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 
+DEFAULT_FAQ_CONTEXT: dict[str, str] = {
+    "PI_IP": "your Raspberry Pi's IP",
+    "PI_CIDR": "your Raspberry Pi's IP/24",
+    "PI_GATEWAY": "your router's gateway IP",
+    "PI_INTERFACE": "eth0",
+    "PI_STATIC_STATUS": "Not recorded yet (check with `braw network`)",
+    "PIHOLE_ADMIN_URL": "http://braw.local/admin",
+    "SETUP_URL": "/?view=setup",
+    "USERNAME": "your-username",
+}
+
+
+def _apply_context(text: str, context: dict[str, str] | None) -> str:
+    """Replace {{PLACEHOLDER}} tokens with live BRAW values (or safe defaults)."""
+    merged = {**DEFAULT_FAQ_CONTEXT, **(context or {})}
+    rendered = text
+    for key, value in merged.items():
+        rendered = rendered.replace(f"{{{{{key}}}}}", str(value))
+    return rendered
+
 
 @dataclass(frozen=True)
 class FaqArticle:
@@ -38,7 +58,7 @@ class FaqArticle:
     html_body: str
 
 
-def _parse_markdown_file(md_path: Path) -> FaqArticle:
+def _parse_markdown_file(md_path: Path, context: dict[str, str] | None = None) -> FaqArticle:
     raw = md_path.read_text(encoding="utf-8")
 
     # Extract optional <!-- tags: ... --> before stripping HTML comments.
@@ -49,7 +69,7 @@ def _parse_markdown_file(md_path: Path) -> FaqArticle:
         if t.strip()
     )
 
-    cleaned = HTML_COMMENT_RE.sub("", raw).strip()
+    cleaned = _apply_context(HTML_COMMENT_RE.sub("", raw).strip(), context)
     title = md_path.stem.replace("-", " ").title()
     summary = ""
     body_lines: list[str] = []
@@ -60,7 +80,7 @@ def _parse_markdown_file(md_path: Path) -> FaqArticle:
             title = stripped[2:].strip()
             continue
         body_lines.append(line)
-        if not summary and stripped and not stripped.startswith(("#", "-", "*", "1.", ">")):
+        if not summary and stripped and not stripped.startswith(("#", "-", "*", "1.", ">", "<")):
             # Strip simple Markdown bold/code markers for clean card previews.
             summary = stripped.replace("**", "").replace("`", "")
 
@@ -77,19 +97,26 @@ def _parse_markdown_file(md_path: Path) -> FaqArticle:
     )
 
 
-def load_faq_articles(faq_dir: Path = DEFAULT_FAQ_DIR) -> list[FaqArticle]:
+def load_faq_articles(
+    faq_dir: Path = DEFAULT_FAQ_DIR,
+    context: dict[str, str] | None = None,
+) -> list[FaqArticle]:
     """Load and sort all local Markdown FAQ guides."""
     if not faq_dir.is_dir():
         return []
     return [
-        _parse_markdown_file(path)
+        _parse_markdown_file(path, context=context)
         for path in sorted(faq_dir.glob("*.md"), key=lambda p: p.name)
     ]
 
 
-def search_faq_articles(query: str, faq_dir: Path = DEFAULT_FAQ_DIR) -> list[FaqArticle]:
+def search_faq_articles(
+    query: str,
+    faq_dir: Path = DEFAULT_FAQ_DIR,
+    context: dict[str, str] | None = None,
+) -> list[FaqArticle]:
     """Filter FAQ guides by keyword across title, tags, and full article text."""
-    articles = load_faq_articles(faq_dir)
+    articles = load_faq_articles(faq_dir, context=context)
     terms = [term.lower() for term in query.strip().split() if term]
     if not terms:
         return articles
@@ -102,9 +129,13 @@ def search_faq_articles(query: str, faq_dir: Path = DEFAULT_FAQ_DIR) -> list[Faq
     return matches
 
 
-def get_faq_article(slug: str, faq_dir: Path = DEFAULT_FAQ_DIR) -> FaqArticle | None:
+def get_faq_article(
+    slug: str,
+    faq_dir: Path = DEFAULT_FAQ_DIR,
+    context: dict[str, str] | None = None,
+) -> FaqArticle | None:
     """Safely look up one FAQ guide by exact slug (immune to path traversal)."""
-    for article in load_faq_articles(faq_dir):
+    for article in load_faq_articles(faq_dir, context=context):
         if article.slug == slug:
             return article
     return None

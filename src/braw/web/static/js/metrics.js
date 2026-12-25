@@ -6,7 +6,7 @@
 /*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
 /*                                                   ███████░░░░███████       */
 /*   Created: 2026/12/23 22:24:19 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
-/*   Updated: 2026/12/24 01:20:46 by Mapache            ▒ ░██  ██░ ▒          */
+/*   Updated: 2026/12/25 16:07:00 by Mapache            ▒ ░██  ██░ ▒          */
 /*                                                         ██████             */
 /*                                                                            */
 /* ************************************************************************** */
@@ -198,5 +198,19 @@
 
   updateDom(initial);
   initCharts(initial);
-  window.setInterval(refresh, 3000);
+  const pollId = window.setInterval(refresh, 3000);
+
+  if (window.BrawShell && typeof window.BrawShell.onCleanup === "function") {
+    window.BrawShell.onCleanup(() => {
+      window.clearInterval(pollId);
+      if (dnsChart) {
+        dnsChart.destroy();
+        dnsChart = null;
+      }
+      if (trafficChart) {
+        trafficChart.destroy();
+        trafficChart = null;
+      }
+    });
+  }
 })();

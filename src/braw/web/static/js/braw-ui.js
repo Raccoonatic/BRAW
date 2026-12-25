@@ -6,7 +6,7 @@
 /*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
 /*                                                   ███████░░░░███████       */
 /*   Created: 2026/12/23 21:46:18 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
-/*   Updated: 2026/12/23 21:46:28 by Mapache            ▒ ░██  ██░ ▒          */
+/*   Updated: 2026/12/25 15:12:13 by Mapache            ▒ ░██  ██░ ▒          */
 /*                                                         ██████             */
 /*                                                                            */
 /* ************************************************************************** */
@@ -21,14 +21,95 @@
 
   let pollTimer = null;
 
-  function showToast(message, level = "info") {
+  function wireToast(item, durationMs = 2000) {
+    let hideTimer = null;
+    let startX = null;
+    let currentDx = 0;
+    let dismissed = false;
+
+    const removeWithClass = (cls) => {
+      if (dismissed) return;
+      dismissed = true;
+      if (hideTimer !== null) window.clearTimeout(hideTimer);
+      item.style.transition = "";
+      item.style.transform = "";
+      item.style.opacity = "";
+      item.classList.add(cls);
+      window.setTimeout(() => item.remove(), 230);
+    };
+
+    const startTimer = () => {
+      if (dismissed) return;
+      if (hideTimer !== null) window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(() => removeWithClass("toast-leaving"), durationMs);
+    };
+
+    const pauseTimer = () => {
+      if (hideTimer !== null) {
+        window.clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+    };
+
+    item.addEventListener("pointerenter", pauseTimer);
+    item.addEventListener("pointerleave", () => {
+      if (startX === null) startTimer();
+    });
+
+    item.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      startX = e.clientX;
+      currentDx = 0;
+      pauseTimer();
+      item.style.transition = "none";
+      if (item.setPointerCapture) item.setPointerCapture(e.pointerId);
+    });
+
+    item.addEventListener("pointermove", (e) => {
+      if (startX === null) return;
+      currentDx = Math.max(0, e.clientX - startX);
+      item.style.transform = `translateX(${currentDx}px)`;
+      item.style.opacity = String(Math.max(0.15, 1 - currentDx / 180));
+    });
+
+    const finishSwipe = () => {
+      if (startX === null) return;
+      const dx = currentDx;
+      startX = null;
+      currentDx = 0;
+      item.style.transition = "";
+
+      if (dx >= 60) {
+        removeWithClass("toast-swiped");
+      } else if (dx < 6) {
+        removeWithClass("toast-leaving");
+      } else {
+        item.style.transform = "";
+        item.style.opacity = "";
+        startTimer();
+      }
+    };
+
+    item.addEventListener("pointerup", finishSwipe);
+    item.addEventListener("pointercancel", finishSwipe);
+    startTimer();
+  }
+
+  function showToast(message, level = "info", durationMs = 2000) {
     if (!toastRoot) return;
     const item = document.createElement("div");
     item.className = `toast toast-${level}`;
+    item.setAttribute("role", "status");
     item.textContent = message;
-    item.addEventListener("click", () => item.remove());
     toastRoot.appendChild(item);
-    window.setTimeout(() => item.remove(), 5500);
+    wireToast(item, durationMs);
+  }
+
+  if (toastRoot) {
+    toastRoot.querySelectorAll(".toast").forEach((el) => {
+      const ms = Number(el.dataset.autohide || "2000");
+      wireToast(el, ms);
+    });
   }
 
   function showOverlay(title, step, progress = null) {
@@ -94,7 +175,10 @@
 
     if (form.dataset.brawReboot === "true") {
       event.preventDefault();
-      if (!window.confirm("Safely reboot the Raspberry Pi now? Local DNS will pause for ~1 minute.")) {
+      if (
+        form.dataset.skipNativeConfirm !== "true" &&
+        !window.confirm("Safely reboot the Raspberry Pi now? Local DNS will pause for ~1 minute.")
+      ) {
         return;
       }
       const body = new FormData(form);

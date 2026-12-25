@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 22:08:25 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/24 22:20:04 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 15:14:12 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -69,8 +69,12 @@ def test_home_switches_from_next_steps_to_control_panel(tmp_path: Path) -> None:
 
     assert app.config["BRAW_STORE"].get_state("setup_complete") is True
     after = client.get("/").get_data(as_text=True)
-    assert "10 Most Recently Blocked Sites" in after
+    assert "24-Hour Snapshot" in after
     assert "Control Panel" in after
+    assert "Recently Blocked Sites" in after
+    assert "Recently Allowed Sites" in after
+    assert "Setup & Router Guide" not in after
+    assert "Indefinitely" in after
 
 
 def test_control_panel_actions_and_input_validation(tmp_path: Path) -> None:

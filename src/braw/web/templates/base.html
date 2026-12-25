@@ -106,16 +106,19 @@
 
   {% block body %}
   <main class="braw-main">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, text in messages %}
-        <div class="alert-banner alert-{{ category }}">{{ text }}</div>
-      {% endfor %}
-    {% endwith %}
     {% block content %}{% endblock %}
   </main>
   {% endblock %}
 
-  <div id="braw-toasts" class="toast-container" aria-live="polite"></div>
+  <div id="braw-toasts" class="toast-container" aria-live="polite">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, text in messages %}
+        <div class="toast toast-{{ category }}" data-autohide="2000" role="status">{{ text }}</div>
+      {% endfor %}
+    {% endwith %}
+  </div>
+
+  <div id="braw-modals-root">{% block modals %}{% endblock %}</div>
 
   <div id="braw-lock-overlay" class="lock-overlay {% if not active_job %}hidden{% endif %}" role="alertdialog" aria-modal="true">
     <div class="glass-card lock-modal">

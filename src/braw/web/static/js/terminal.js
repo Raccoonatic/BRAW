@@ -6,7 +6,7 @@
 /*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
 /*                                                   ███████░░░░███████       */
 /*   Created: 2026/12/23 23:18:02 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
-/*   Updated: 2026/12/24 22:15:42 by Mapache            ▒ ░██  ██░ ▒          */
+/*   Updated: 2026/12/25 16:07:18 by Mapache            ▒ ░██  ██░ ▒          */
 /*                                                         ██████             */
 /*                                                                            */
 /* ************************************************************************** */
@@ -194,13 +194,32 @@
     });
   }
 
+  let observer = null;
   if (typeof window.ResizeObserver === "function") {
-    const observer = new window.ResizeObserver(scheduleResize);
+    observer = new window.ResizeObserver(scheduleResize);
     observer.observe(viewport);
   }
 
-  window.addEventListener("resize", scheduleResize);
-  window.addEventListener("beforeunload", () => {
+  const handleBeforeUnload = () => {
     if (socket.readyState === WebSocket.OPEN) socket.close();
-  });
+  };
+
+  window.addEventListener("resize", scheduleResize);
+  window.addEventListener("beforeunload", handleBeforeUnload);
+
+  if (window.BrawShell && typeof window.BrawShell.onCleanup === "function") {
+    window.BrawShell.onCleanup(() => {
+      if (idleTimer !== null) {
+        window.clearInterval(idleTimer);
+        idleTimer = null;
+      }
+      if (observer) observer.disconnect();
+      window.removeEventListener("resize", scheduleResize);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
+        socket.close();
+      }
+      term.dispose();
+    });
+  }
 })();

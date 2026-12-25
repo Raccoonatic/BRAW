@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:53:35 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 20:12:41 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 12:43:12 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -38,7 +38,7 @@ def load_status(status_file: Path) -> dict[str, Any]:
         }
 
 
-def render_status_html(data: dict[str, Any]) -> str:
+def render_status_html(data: dict[str, Any], *, has_logo: bool = False) -> str:
     """Render the Abyssal Bioluminescence 'Setting Things Up' status page."""
     stage = html.escape(str(data.get("stage", "Setting things up...")))
     percent = max(0, min(100, int(data.get("percent", 0))))
@@ -55,6 +55,8 @@ def render_status_html(data: dict[str, Any]) -> str:
         if state == "failed"
         else "This page refreshes automatically. You will be redirected to login when ready."
     )
+    favicon_tag = '<link rel="icon" type="image/png" href="/silhouette.png">' if has_logo else ""
+    logo_img = '<img src="/silhouette.png" alt="BRAW Logo">' if has_logo else ""
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -63,28 +65,39 @@ def render_status_html(data: dict[str, Any]) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="refresh" content="3">
   <title>BRAW — Setting Things Up</title>
+  {favicon_tag}
   <style>
     body {{
       margin: 0; min-height: 100vh; display: grid; place-items: center;
+      padding: 1rem;
       background: linear-gradient(180deg, #050814 0%, #081124 100%);
       color: #eaf2ff; font-family: system-ui, -apple-system, sans-serif;
     }}
     .card {{
-      width: min(520px, 90vw); padding: 2rem; border-radius: 16px;
+      width: min(520px, 100%); padding: 2rem; border-radius: 16px;
       background: rgba(11, 19, 38, 0.72); border: 1px solid rgba(56, 182, 255, 0.25);
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+      box-sizing: border-box;
     }}
-    .ring {{
-      width: 44px; height: 44px; border-radius: 50%; margin-bottom: 1rem;
-      border: 3px solid rgba(56, 182, 255, 0.2); border-top-color: {accent};
+    .orbital-spinner {{
+      position: relative; width: 72px; height: 72px;
+      margin: 0 auto 1.15rem; display: grid; place-items: center;
+    }}
+    .orbital-spinner::before {{
+      content: ""; position: absolute; inset: 0; border-radius: 50%;
+      border: 3px solid rgba(56, 182, 255, 0.18);
+      border-top-color: {accent}; border-right-color: #1d6bff;
       animation: spin 1.1s linear infinite;
     }}
+    .orbital-spinner img {{
+      width: 36px; height: 36px; object-fit: contain;
+    }}
     @keyframes spin {{ to {{ transform: rotate(360deg); }} }}
-    h1 {{ margin: 0 0 0.4rem; font-size: 1.5rem; letter-spacing: 0.03em; }}
-    p {{ margin: 0 0 1.25rem; color: #8ea2c6; font-size: 0.95rem; }}
+    h1 {{ margin: 0 0 0.4rem; font-size: 1.45rem; letter-spacing: 0.03em; text-align: center; }}
+    p {{ margin: 0 0 1.25rem; color: #8ea2c6; font-size: 0.95rem; text-align: center; }}
     .bar {{ height: 8px; border-radius: 999px; background: rgba(142, 162, 198, 0.16); overflow: hidden; }}
     .fill {{ height: 100%; width: {percent}%; background: linear-gradient(90deg, #1d6bff, {accent}); }}
-    .stage {{ margin: 0.9rem 0 1rem; font-family: ui-monospace, monospace; color: {accent}; }}
+    .stage {{ margin: 0.9rem 0 1rem; font-family: ui-monospace, monospace; color: {accent}; font-size: 0.9rem; }}
     ul {{ list-style: none; padding: 0; margin: 0; display: grid; gap: 0.45rem; font-size: 0.9rem; }}
     li {{ display: flex; align-items: center; gap: 0.6rem; color: #cbd9f0; }}
     .dot {{ width: 7px; height: 7px; border-radius: 50%; background: #38b6ff; flex: none; }}
@@ -92,7 +105,7 @@ def render_status_html(data: dict[str, Any]) -> str:
 </head>
 <body>
   <main class="card">
-    <div class="ring"></div>
+    <div class="orbital-spinner">{logo_img}</div>
     <h1>BRAW — Setting Things Up</h1>
     <p>{subtitle}</p>
     <div class="bar"><div class="fill"></div></div>
@@ -104,12 +117,29 @@ def render_status_html(data: dict[str, Any]) -> str:
 """
 
 
-def make_handler(status_file: Path) -> type[BaseHTTPRequestHandler]:
+def make_handler(status_file: Path, logo_file: Path | None = None) -> type[BaseHTTPRequestHandler]:
     """Create an HTTP handler bound to a specific bootstrap-status.json file."""
+    resolved_logo = logo_file or (Path(__file__).resolve().parent / "silhouette.png")
+    logo_bytes = resolved_logo.read_bytes() if resolved_logo.is_file() else None
 
     class StatusHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802
-            body = render_status_html(load_status(status_file)).encode("utf-8")
+            if self.path.split("?", 1)[0] == "/silhouette.png":
+                if logo_bytes is None:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Cache-Control", "public, max-age=3600")
+                self.send_header("Content-Length", str(len(logo_bytes)))
+                self.end_headers()
+                self.wfile.write(logo_bytes)
+                return
+
+            body = render_status_html(
+                load_status(status_file),
+                has_logo=logo_bytes is not None,
+            ).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Cache-Control", "no-store")

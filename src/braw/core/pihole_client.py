@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:05:56 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 10:58:44 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 12:54:16 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -19,6 +19,7 @@ import json
 import shutil
 import sqlite3
 import subprocess
+import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -74,12 +75,17 @@ class PiholeClient:
         dry_run: bool = False,
         ftl_db_path: Path = Path("/etc/pihole/pihole-FTL.db"),
         gravity_db_path: Path = Path("/etc/pihole/gravity.db"),
+        status_cache_ttl: float = 4.0,
     ) -> None:
         self.helper_script = helper_script
         self.use_sudo = use_sudo
         self.dry_run = dry_run
         self.ftl_db_path = ftl_db_path
         self.gravity_db_path = gravity_db_path
+        self._status_cache_ttl = status_cache_ttl
+        self._cached_blocking: bool | None = None
+        self._cached_blocking_at: float = 0.0
+        self._cached_blocking_valid: bool = False
 
     def _run_helper(self, *args: str, timeout: int = 120) -> CommandResult:
         """Execute one whitelisted action through braw-priv-helper.sh (or simulate in dry-run)."""
@@ -127,32 +133,44 @@ class PiholeClient:
     def is_installed(self) -> bool:
         return shutil.which("pihole") is not None or Path("/etc/pihole").is_dir()
 
-    def get_blocking_status(self) -> bool | None:
-        """Query live Pi-hole blocking status (`pihole status`)."""
-        if not shutil.which("pihole"):
-            return None
-        try:
-            proc = subprocess.run(
-                ["pihole", "status"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                check=False,
-            )
-        except (OSError, subprocess.SubprocessError):
-            return None
+    def _invalidate_status_cache(self) -> None:
+        self._cached_blocking_valid = False
 
-        output = proc.stdout.lower()
-        if "blocking is enabled" in output:
-            return True
-        if "blocking is disabled" in output:
-            return False
-        return None
+    def get_blocking_status(self) -> bool | None:
+        """Query live Pi-hole blocking status (`pihole status`) with a short TTL cache."""
+        now = time.monotonic()
+        if self._cached_blocking_valid and (now - self._cached_blocking_at) < self._status_cache_ttl:
+            return self._cached_blocking
+
+        result: bool | None = None
+        if shutil.which("pihole"):
+            try:
+                proc = subprocess.run(
+                    ["pihole", "status"],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                    check=False,
+                )
+                output = proc.stdout.lower()
+                if "blocking is enabled" in output:
+                    result = True
+                elif "blocking is disabled" in output:
+                    result = False
+            except (OSError, subprocess.SubprocessError):
+                result = None
+
+        self._cached_blocking = result
+        self._cached_blocking_at = now
+        self._cached_blocking_valid = True
+        return result
 
     def enable_blocking(self) -> CommandResult:
+        self._invalidate_status_cache()
         return self._run_helper("pihole-enable")
 
     def disable_blocking(self, duration: str | None = None) -> CommandResult:
+        self._invalidate_status_cache()
         if duration:
             clean = validate_pause_duration(duration)
             return self._run_helper("pihole-disable", clean)
@@ -197,6 +215,7 @@ class PiholeClient:
         return self._run_helper("pihole-set-upstreams", servers_json)
 
     def restart_dns(self) -> CommandResult:
+        self._invalidate_status_cache()
         return self._run_helper("pihole-restart-dns", timeout=30)
 
     def reboot_pi(self) -> CommandResult:
@@ -262,7 +281,38 @@ class PiholeClient:
             active_clients_24h=clients_24h,
         )
 
-    def get_recent_blocked_sites(self, limit: int = 10) -> list[dict[str, Any]]:
+    def _load_client_name_map(self, ftl_conn: sqlite3.Connection) -> dict[str, str]:
+        """Map client IP addresses to friendly device hostnames via Pi-hole FTL & /etc/hosts."""
+        names: dict[str, str] = {}
+
+        # Fallback 1: local /etc/hosts mappings
+        hosts_file = Path("/etc/hosts")
+        if hosts_file.is_file():
+            try:
+                for line in hosts_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+                    cleaned = line.split("#", 1)[0].strip()
+                    parts = cleaned.split()
+                    if len(parts) >= 2 and parts[0] not in {"127.0.0.1", "::1", "127.0.1.1"}:
+                        names.setdefault(parts[0], parts[1])
+            except OSError:
+                pass
+
+        # Primary: Pi-hole FTL's discovered network hostnames (if table exists in this DB)
+        try:
+            rows = ftl_conn.execute(
+                "SELECT ip, name FROM network_addresses WHERE name IS NOT NULL AND TRIM(name) != ''"
+            ).fetchall()
+            for r in rows:
+                ip_val = str(r["ip"]).strip()
+                host_val = str(r["name"]).strip()
+                if ip_val and host_val:
+                    names[ip_val] = host_val
+        except sqlite3.Error:
+            pass
+
+        return names
+
+    def get_recent_blocked_sites(self, limit: int = 20) -> list[dict[str, Any]]:
         """Return the N most recently blocked domains directly from Pi-hole's query DB."""
         ftl_conn = self._open_readonly_db(self.ftl_db_path)
         if ftl_conn is None:
@@ -270,6 +320,7 @@ class PiholeClient:
 
         status_csv = ",".join(str(s) for s in BLOCKED_QUERY_STATUSES)
         try:
+            name_map = self._load_client_name_map(ftl_conn)
             rows = ftl_conn.execute(
                 f"""
                 SELECT timestamp, domain, client, status
@@ -286,7 +337,79 @@ class PiholeClient:
                     .isoformat(timespec="seconds"),
                     "domain": str(r["domain"]),
                     "client": str(r["client"]),
+                    "client_display": name_map.get(str(r["client"]), str(r["client"])),
                     "status_code": int(r["status"]),
+                }
+                for r in rows
+            ]
+        except sqlite3.Error:
+            return []
+        finally:
+            ftl_conn.close()
+
+    def get_recent_allowed_sites(self, limit: int = 20) -> list[dict[str, Any]]:
+        """Return the N most recently allowed (forwarded/cached) domains from Pi-hole's query DB."""
+        ftl_conn = self._open_readonly_db(self.ftl_db_path)
+        if ftl_conn is None:
+            return []
+
+        status_csv = ",".join(str(s) for s in BLOCKED_QUERY_STATUSES)
+        try:
+            name_map = self._load_client_name_map(ftl_conn)
+            rows = ftl_conn.execute(
+                f"""
+                SELECT timestamp, domain, client, status
+                FROM queries
+                WHERE status > 0 AND status NOT IN ({status_csv})
+                ORDER BY timestamp DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+            return [
+                {
+                    "timestamp_utc": datetime.fromtimestamp(int(r["timestamp"]), tz=timezone.utc)
+                    .isoformat(timespec="seconds"),
+                    "domain": str(r["domain"]),
+                    "client": str(r["client"]),
+                    "client_display": name_map.get(str(r["client"]), str(r["client"])),
+                    "status_code": int(r["status"]),
+                }
+                for r in rows
+            ]
+        except sqlite3.Error:
+            return []
+        finally:
+            ftl_conn.close()
+
+    def get_recent_clients(self, limit: int = 12) -> list[dict[str, Any]]:
+        """Return recently active clients over the last 24h with friendly device names when known."""
+        ftl_conn = self._open_readonly_db(self.ftl_db_path)
+        if ftl_conn is None:
+            return []
+
+        cutoff = int(datetime.now(timezone.utc).timestamp()) - 86400
+        try:
+            name_map = self._load_client_name_map(ftl_conn)
+            rows = ftl_conn.execute(
+                """
+                SELECT client, COUNT(*) AS query_count, MAX(timestamp) AS last_seen
+                FROM queries
+                WHERE timestamp >= ?
+                GROUP BY client
+                ORDER BY last_seen DESC
+                LIMIT ?
+                """,
+                (cutoff, limit),
+            ).fetchall()
+            return [
+                {
+                    "ip": str(r["client"]),
+                    "name": name_map.get(str(r["client"])),
+                    "display": name_map.get(str(r["client"]), str(r["client"])),
+                    "queries": int(r["query_count"] or 0),
+                    "last_seen_utc": datetime.fromtimestamp(int(r["last_seen"]), tz=timezone.utc)
+                    .isoformat(timespec="seconds"),
                 }
                 for r in rows
             ]

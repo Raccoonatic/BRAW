@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 22:05:54 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 11:01:54 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 16:36:15 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -173,7 +173,9 @@ def _render_control_panel() -> Any:
     return render_template(
         "control_panel.html",
         summary=pihole.get_summary_metrics(),
-        recent_blocked=pihole.get_recent_blocked_sites(limit=10),
+        recent_blocked=pihole.get_recent_blocked_sites(limit=20),
+        recent_allowed=pihole.get_recent_allowed_sites(limit=20),
+        recent_clients=pihole.get_recent_clients(limit=12),
         lists=pihole.get_managed_lists(),
         router_assessment=router_assessment,
         network=network,
@@ -260,7 +262,7 @@ def verify_dns_step() -> Any:
         network = discover_network(check_gateway=True)
         summary = pihole.get_summary_metrics()
         pi_ip = network.ipv4_address or ""
-        dns_points_to_pi = bool(pi_ip and pi_ip in network.dns_servers)
+        dns_points_to_pi = bool(pi_ip and pi_ip in network.ipv4_dns_servers)
         has_live_queries = summary.active_clients_24h > 0 or summary.total_queries_24h > 0
 
         if not (dns_points_to_pi or has_live_queries):

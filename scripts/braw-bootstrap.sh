@@ -7,7 +7,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:56:51 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/24 20:02:43 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 12:44:00 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -94,6 +94,82 @@ apt-get install -y \
   avahi-daemon zsh openssh-server
 
 systemctl enable --now avahi-daemon.service ssh.service
+
+# 3b. Lock the Pi's detected LAN IP statically so it always requests the same address.
+write_status "Locking Raspberry Pi static IP address" 50
+lock_static_ip() {
+  local iface cidr ip gw nm_con method
+  iface="$(ip -o -4 route show to default 2>/dev/null | awk '{print $5; exit}' || true)"
+  cidr="$(ip -o -4 addr show dev "${iface}" scope global 2>/dev/null | awk '{print $4; exit}' || true)"
+  gw="$(ip -o -4 route show to default dev "${iface}" 2>/dev/null | awk '{print $3; exit}' || true)"
+
+  if [[ -z "${iface}" || -z "${cidr}" || -z "${gw}" ]]; then
+    echo "Warning: Could not detect active IPv4 route; skipping static IP lock."
+    return 0
+  fi
+
+  ip="${cidr%%/*}"
+  nm_con=""
+  method="none"
+
+  if command -v nmcli >/dev/null 2>&1; then
+    nm_con="$(nmcli -t -f NAME,DEVICE con show --active 2>/dev/null | awk -F: -v dev="${iface}" '$2 == dev {print $1; exit}' || true)"
+  fi
+
+  # Prevent cloud-init from overwriting our static IP on future reboots.
+  mkdir -p /etc/cloud/cloud.cfg.d
+  echo "network: {config: disabled}" >/etc/cloud/cloud.cfg.d/99-disable-network-config.cfg
+
+  if [[ -n "${nm_con}" && "${nm_con}" == netplan-* && ! -d "/sys/class/net/${iface}/wireless" ]] && command -v netplan >/dev/null 2>&1; then
+    # Ethernet managed by netplan: write a persistent override so reboots keep the static IP.
+    cat >/etc/netplan/99-braw-static-ip.yaml <<EOF
+network:
+  version: 2
+  ethernets:
+    ${iface}:
+      dhcp4: false
+      addresses:
+        - ${cidr}
+      routes:
+        - to: default
+          via: ${gw}
+      nameservers:
+        addresses: [1.1.1.1, 1.0.0.1]
+EOF
+    chmod 600 /etc/netplan/99-braw-static-ip.yaml
+    netplan apply || true
+    method="netplan"
+  elif [[ -n "${nm_con}" ]]; then
+    nmcli con mod "${nm_con}" \
+      ipv4.addresses "${cidr}" \
+      ipv4.gateway "${gw}" \
+      ipv4.dns "1.1.1.1 1.0.0.1" \
+      ipv4.method manual
+    nmcli con up "${nm_con}" || true
+    method="nmcli"
+  fi
+
+  python3 - "${STATE_DIR}/static-ip.json" "${ip}" "${cidr}" "${gw}" "${iface}" "${nm_con}" "${method}" <<'PY'
+import json, os, sys
+target, ip, cidr, gw, iface, profile, method = sys.argv[1:8]
+tmp = target + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump({
+        "configured": method != "none",
+        "ip": ip,
+        "cidr": cidr,
+        "gateway": gw,
+        "interface": iface,
+        "profile": profile,
+        "method": method,
+    }, f, indent=2)
+    f.write("\n")
+os.chmod(tmp, 0o644)
+os.replace(tmp, target)
+PY
+  chown braw:braw "${STATE_DIR}/static-ip.json" || true
+}
+lock_static_ip || echo "Warning: Static IP auto-lock skipped; keeping current network settings."
 
 # 4. Install Oh My Zsh in unattended mode (fallback gracefully to bash if anything fails).
 write_status "Installing Oh My Zsh for ${BRAW_USER}" 60
