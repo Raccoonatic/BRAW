@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:31:36 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/24 21:20:37 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 18:33:40 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -19,7 +19,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from flask_sock import Sock
 
 from braw import __version__
@@ -73,7 +73,7 @@ def create_app(
     # Safely mirror only the 3 approved PNG logos into static/img if not yet present.
     repo_root = Path(__file__).resolve().parents[3]
     static_img_dir = Path(__file__).resolve().parent / "static" / "img"
-    if not (static_img_dir / "main.png").is_file():
+    if not all((static_img_dir / name).is_file() for name in ("main.png", "silhouette.png", "bw.png")):
         copy_brand_assets(repo_root, static_img_dir)
 
     store = BrawStore(resolved_paths.db_path)
@@ -167,6 +167,10 @@ def create_app(
         session.clear()
         flash("You have been signed out.", "info")
         return redirect(url_for("login"))
+
+    @app.get("/favicon.ico")
+    def favicon() -> Any:
+        return send_from_directory(static_img_dir, "silhouette.png", mimetype="image/png")
 
     @app.get("/api/health")
     def api_health() -> Any:

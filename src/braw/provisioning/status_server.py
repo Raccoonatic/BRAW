@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:53:35 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 12:43:12 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 18:34:45 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -64,7 +64,7 @@ def render_status_html(data: dict[str, Any], *, has_logo: bool = False) -> str:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="refresh" content="3">
-  <title>BRAW — Setting Things Up</title>
+  <title>BRAW</title>
   {favicon_tag}
   <style>
     body {{
@@ -124,7 +124,7 @@ def make_handler(status_file: Path, logo_file: Path | None = None) -> type[BaseH
 
     class StatusHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802
-            if self.path.split("?", 1)[0] == "/silhouette.png":
+            if self.path.split("?", 1)[0] in {"/silhouette.png", "/favicon.ico"}:
                 if logo_bytes is None:
                     self.send_error(404)
                     return

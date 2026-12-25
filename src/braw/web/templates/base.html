@@ -16,8 +16,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}BRAW{% endblock %}</title>
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/silhouette.png') }}">
+  <title>BRAW</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/silhouette.png', v=2) }}">
+  <link rel="shortcut icon" type="image/png" href="{{ url_for('static', filename='img/silhouette.png', v=2) }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/silhouette.png', v=2) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/braw.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/nav-disc.css') }}">
