@@ -7,7 +7,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:06:34 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 12:43:59 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 18:06:02 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -148,17 +148,8 @@ case "${ACTION}" in
     ;;
 
   unbound-install)
-    apt-get update -y
-    apt-get install -y unbound dns-root-data
-
-    # Prevent Debian openresolv/unbound-resolvconf from hijacking /etc/resolv.conf on port 53.
-    systemctl disable --now unbound-resolvconf.service 2>/dev/null || true
-    if [[ -f /etc/resolvconf.conf ]]; then
-      sed -Ei 's/^unbound_conf=/#unbound_conf=/' /etc/resolvconf.conf
-    fi
-    rm -f /etc/unbound/unbound.conf.d/resolvconf_resolvers.conf
-
-    # Allow Unbound's 1 MB socket receive buffer cleanly without kernel warnings.
+    # Pre-create Unbound's port 5335 config BEFORE apt installs the package so Debian's
+    # post-install hook never collides with Pi-hole on port 53.
     echo "net.core.rmem_max=1048576" >/etc/sysctl.d/99-braw-unbound.conf
     sysctl -q -p /etc/sysctl.d/99-braw-unbound.conf 2>/dev/null || true
 
@@ -190,7 +181,18 @@ server:
     private-address: fe80::/10
 EOF
 
+    apt-get update -y
+    apt-get install -y unbound dns-root-data
+
+    # Prevent Debian openresolv/unbound-resolvconf from hijacking /etc/resolv.conf on port 53.
+    systemctl disable --now unbound-resolvconf.service 2>/dev/null || true
+    if [[ -f /etc/resolvconf.conf ]]; then
+      sed -Ei 's/^unbound_conf=/#unbound_conf=/' /etc/resolvconf.conf
+    fi
+    rm -f /etc/unbound/unbound.conf.d/resolvconf_resolvers.conf
+
     unbound-checkconf
+    systemctl reset-failed unbound.service 2>/dev/null || true
     systemctl enable unbound.service
     systemctl restart unbound.service
     ;;

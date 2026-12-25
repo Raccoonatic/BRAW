@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:11:23 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 11:00:10 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 18:06:03 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -127,8 +127,8 @@ def verify_unbound_resolution(domain: str = "pi-hole.net") -> bool:
 
 
 def _summarize_command_error(stdout: str, stderr: str, fallback: str) -> str:
-    """Return a concise, human-readable tail from stderr/stdout when a helper command fails."""
-    combined = "\n".join(part for part in (stderr.strip(), stdout.strip()) if part)
+    """Return a concise, human-readable tail prioritizing stderr when a helper command fails."""
+    combined = "\n".join(part for part in (stdout.strip(), stderr.strip()) if part)
     lines = [line.strip() for line in combined.splitlines() if line.strip()]
     if not lines:
         return fallback
