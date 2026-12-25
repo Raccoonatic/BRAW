@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:31:36 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 18:33:40 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 19:18:44 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -73,7 +73,7 @@ def create_app(
     # Safely mirror only the 3 approved PNG logos into static/img if not yet present.
     repo_root = Path(__file__).resolve().parents[3]
     static_img_dir = Path(__file__).resolve().parent / "static" / "img"
-    if not all((static_img_dir / name).is_file() for name in ("main.png", "silhouette.png", "bw.png")):
+    if not all((static_img_dir / name).is_file() for name in ("main.png", "silhouette.png", "bw.png", "favicon.png")):
         copy_brand_assets(repo_root, static_img_dir)
 
     store = BrawStore(resolved_paths.db_path)
@@ -170,7 +170,8 @@ def create_app(
 
     @app.get("/favicon.ico")
     def favicon() -> Any:
-        return send_from_directory(static_img_dir, "silhouette.png", mimetype="image/png")
+        icon_name = "favicon.png" if (static_img_dir / "favicon.png").is_file() else "silhouette.png"
+        return send_from_directory(static_img_dir, icon_name, mimetype="image/png")
 
     @app.get("/api/health")
     def api_health() -> Any:

@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 20:11:38 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 20:12:31 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 19:18:39 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS events (
     message TEXT NOT NULL,
     likely_cause TEXT NOT NULL DEFAULT '',
     next_step TEXT NOT NULL DEFAULT '',
+    details TEXT NOT NULL DEFAULT '',
     is_read INTEGER NOT NULL DEFAULT 0
 );
 
@@ -88,9 +89,12 @@ class BrawStore:
             conn.close()
 
     def init_db(self) -> None:
-        """Create required tables if they do not exist yet."""
+        """Create required tables and safely apply backward-compatible column migrations."""
         with self._connection() as conn:
             conn.executescript(SCHEMA_SQL)
+            cols = {row["name"] for row in conn.execute("PRAGMA table_info(events)").fetchall()}
+            if "details" not in cols:
+                conn.execute("ALTER TABLE events ADD COLUMN details TEXT NOT NULL DEFAULT ''")
 
     # --- Setup & Idempotency State Machine ---
 
@@ -133,6 +137,7 @@ class BrawStore:
         operation: str = "",
         likely_cause: str = "",
         next_step: str = "",
+        details: str = "",
     ) -> int:
         """Record a persistent notification or error entry and return its row ID."""
         normalized_level = level.strip().upper()
@@ -140,11 +145,11 @@ class BrawStore:
             cursor = conn.execute(
                 """
                 INSERT INTO events (
-                    timestamp, level, component, operation, message, likely_cause, next_step
+                    timestamp, level, component, operation, message, likely_cause, next_step, details
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (utc_now(), normalized_level, component, operation, message, likely_cause, next_step),
+                (utc_now(), normalized_level, component, operation, message, likely_cause, next_step, details),
             )
             return int(cursor.lastrowid)
 

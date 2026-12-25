@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 20:15:09 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 20:15:26 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 19:15:27 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -41,10 +41,28 @@ class JobContext:
     def __init__(self, store: BrawStore, job_id: str) -> None:
         self._store = store
         self.job_id = job_id
+        self._steps: list[str] = []
+        self._details: str = ""
 
     def update(self, progress: int, step: str) -> None:
         """Persist the latest percentage and plain-language step description."""
+        self._steps.append(f"[{max(0, min(100, int(progress))):>3}%] {step}")
         self._store.update_job(self.job_id, progress=progress, step=step)
+
+    def set_details(self, text: str) -> None:
+        """Attach an extended summary or full command output for the Notice drawer."""
+        self._details = text.strip()
+
+    def build_details(self, extra: str = "") -> str:
+        """Combine custom output, progress log, and optional error detail."""
+        sections: list[str] = []
+        if self._details:
+            sections.append(self._details)
+        elif self._steps:
+            sections.append("Progress log:\n" + "\n".join(self._steps))
+        if extra.strip():
+            sections.append(extra.strip())
+        return "\n\n".join(sections)
 
 
 class JobManager:
@@ -76,6 +94,11 @@ class JobManager:
                     message=f"Previous task '{job['name']}' was interrupted by a restart.",
                     likely_cause="The Raspberry Pi rebooted or lost power mid-operation.",
                     next_step="Run Diagnostics or safely retry the operation from the dashboard.",
+                    details=(
+                        f"Job ID: {job['id']}\n"
+                        f"Started (UTC): {job['started_at']}\n"
+                        f"Last recorded step ({job['progress']}%): {job['current_step']}"
+                    ),
                 )
                 recovered += 1
         return recovered
@@ -140,14 +163,16 @@ class JobManager:
                 component=component,
                 operation=name,
                 message=f"{name} completed successfully.",
+                details=context.build_details(),
             )
         except Exception as exc:
-            safe_error = redact_secrets(str(exc) or exc.__class__.__name__)
+            raw_error = redact_secrets(str(exc) or exc.__class__.__name__)
+            short_error = raw_error.splitlines()[0][:200]
             self.store.update_job(
                 job_id,
                 status="failed",
                 step="Failed — see Notifications for details.",
-                error=safe_error,
+                error=short_error,
                 finished=True,
             )
             log_and_notify(
@@ -156,9 +181,12 @@ class JobManager:
                 level="ERROR",
                 component=component,
                 operation=name,
-                message=f"{name} failed: {safe_error}",
+                message=f"{name} failed: {short_error}",
                 likely_cause="An underlying command or system check returned an error.",
-                next_step="Inspect the Notifications log or run Diagnostics before retrying.",
+                next_step="Expand 'See more' below for the full output, or run Diagnostics before retrying.",
+                details=context.build_details(
+                    extra=f"Job ID: {job_id}\nError ({exc.__class__.__name__}):\n{raw_error}"
+                ),
             )
         finally:
             # Always release the action lock so a failure can never freeze the UI.

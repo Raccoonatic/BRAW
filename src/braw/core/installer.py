@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:11:23 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 18:06:03 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 19:18:36 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -153,6 +153,16 @@ def run_pihole_installation(
     preset = get_upstream_preset(upstream_preset)
     effective_dry_run = dry_run or client.dry_run
     steps: list[StepOutcome] = []
+    raw_outputs: list[str] = []
+
+    def record_output(stage_name: str, stdout: str, stderr: str) -> None:
+        parts = []
+        if stderr.strip():
+            parts.append("STDERR:\n" + stderr.strip())
+        if stdout.strip():
+            parts.append("STDOUT:\n" + stdout.strip())
+        if parts:
+            raw_outputs.append(f"--- {stage_name} ---\n" + "\n\n".join(parts))
 
     def report_progress(pct: int, msg: str) -> None:
         if job_ctx is not None:
@@ -223,7 +233,11 @@ def run_pihole_installation(
             )
         )
         if not res.ok:
-            return _finalize_report(paths, store, log, effective_dry_run, preset.key, False, False, steps)
+            record_output("Pi-hole Installation", res.stdout, res.stderr)
+            return _finalize_report(
+                paths, store, log, effective_dry_run, preset.key, False, False, steps,
+                raw_outputs=raw_outputs, job_ctx=job_ctx,
+            )
 
     # Stage 4: Install & Configure Local Unbound Recursive DNS (default standalone stack)
     if preset.key == "unbound":
@@ -237,7 +251,11 @@ def run_pihole_installation(
                     detail=_summarize_command_error(ub_res.stdout, ub_res.stderr, "Unbound installation failed."),
                 )
             )
-            return _finalize_report(paths, store, log, effective_dry_run, preset.key, pihole_ok, False, steps)
+            record_output("Unbound Recursive DNS", ub_res.stdout, ub_res.stderr)
+            return _finalize_report(
+                paths, store, log, effective_dry_run, preset.key, pihole_ok, False, steps,
+                raw_outputs=raw_outputs, job_ctx=job_ctx,
+            )
 
         ub_detail = ub_res.stdout if ub_res.dry_run else "Unbound configured on 127.0.0.1#5335 with DNSSEC."
         ub_status = "Working"
@@ -341,8 +359,14 @@ def run_pihole_installation(
         if mark_setup_complete:
             store.set_state("setup_complete", True)
 
+    if not up_res.ok:
+        record_output("Upstream DNS", up_res.stdout, up_res.stderr)
+    if not fb_res.ok:
+        record_output("Firebog Green Blocklists", fb_res.stdout, fb_res.stderr)
+
     return _finalize_report(
-        paths, store, log, effective_dry_run, preset.key, pihole_ok, network_wide, steps
+        paths, store, log, effective_dry_run, preset.key, pihole_ok, network_wide, steps,
+        raw_outputs=raw_outputs, job_ctx=job_ctx,
     )
 
 
@@ -355,6 +379,9 @@ def _finalize_report(
     pihole_installed: bool,
     network_wide: bool,
     steps: list[StepOutcome],
+    *,
+    raw_outputs: list[str] | None = None,
+    job_ctx: JobContext | None = None,
 ) -> InstallReport:
     statuses = {s.status for s in steps}
     if "Failed" in statuses:
@@ -387,6 +414,20 @@ def _finalize_report(
             likely_cause = ""
             next_step = "Follow the guided Router steps to finish pointing your home network to Pi-hole."
 
+        summary_lines = [
+            f"Upstream resolver : {upstream_key}",
+            f"Pi-hole installed : {'Yes' if pihole_installed else 'No'}",
+            f"Whole-network DNS : {'Yes' if network_wide else 'Pending'}",
+            "",
+            "Stage Breakdown:",
+            *[f"  [{s.status.upper():<15}] {s.step}: {s.detail}" for s in steps],
+        ]
+        if raw_outputs:
+            summary_lines.extend(["", "Full Command Output:", *raw_outputs])
+        extended_details = "\n".join(summary_lines)
+        if job_ctx is not None:
+            job_ctx.set_details(extended_details)
+
         log_and_notify(
             store,
             logger,
@@ -396,6 +437,7 @@ def _finalize_report(
             message=f"Pi-hole deployment finished with status: {overall}.",
             likely_cause=likely_cause,
             next_step=next_step,
+            details=extended_details,
         )
 
     return report

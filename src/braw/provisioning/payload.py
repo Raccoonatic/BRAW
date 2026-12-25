@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:54:20 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 12:43:13 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 19:18:46 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -26,7 +26,7 @@ from braw.provisioning.cloud_init import (
     render_user_data,
 )
 
-ALLOWED_WEB_ASSETS = ("main.png", "silhouette.png", "bw.png")
+ALLOWED_WEB_ASSETS = ("main.png", "silhouette.png", "bw.png", "favicon.png")
 EXCLUDED_REPO_NAMES = {
     ".git",
     ".venv",
@@ -141,6 +141,10 @@ def write_bootfs_payload(
     silhouette_src = repo_root / ".assets" / "silhouette.png"
     if silhouette_src.is_file():
         shutil.copy2(silhouette_src, setup_dir / "silhouette.png")
+
+    favicon_src = repo_root / ".assets" / "favicon.png"
+    if favicon_src.is_file():
+        shutil.copy2(favicon_src, setup_dir / "favicon.png")
 
     shutil.copytree(
         repo_root,

@@ -59,6 +59,7 @@
         <span class="muted mono" style="font-size:0.82rem;">Last run: {{ last_diag.timestamp_utc }}</span>
       </div>
 
+      <div class="table-scroll">
       <table class="braw-table">
         <thead>
           <tr><th>Check</th><th>Status</th><th>Details &amp; Next Step</th></tr>
@@ -91,6 +92,7 @@
           {% endfor %}
         </tbody>
       </table>
+      </div>
     {% else %}
       <p class="muted" style="margin:0;">
         No diagnostic snapshot saved yet. Click <strong>Run Diagnostic Check</strong> to inspect your setup.
@@ -156,6 +158,13 @@
           {% endif %}
           {% if ev.next_step %}
             <p class="muted" style="margin:0.2rem 0 0; font-size:0.86rem;"><strong>Next step:</strong> {{ ev.next_step }}</p>
+          {% endif %}
+
+          {% if ev.details %}
+            <details class="notif-details">
+              <summary>See more</summary>
+              <pre class="notif-details-body mono">{{ ev.details }}</pre>
+            </details>
           {% endif %}
         </article>
         {% endfor %}

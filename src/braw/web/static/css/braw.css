@@ -6,7 +6,7 @@
 /*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
 /*                                                   ███████░░░░███████       */
 /*   Created: 2026/12/23 21:33:24 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
-/*   Updated: 2026/12/25 16:13:23 by Mapache            ▒ ░██  ██░ ▒          */
+/*   Updated: 2026/12/25 19:18:32 by Mapache            ▒ ░██  ██░ ▒          */
 /*                                                         ██████             */
 /*                                                                            */
 /* ************************************************************************** */
@@ -418,6 +418,46 @@ body.fx-off #braw-oil-canvas { display: none; }
 .notif-error   { border-left-color: var(--status-danger); }
 .notif-warning { border-left-color: var(--status-warning); }
 .notif-info    { border-left-color: var(--status-success); }
+
+.notif-details {
+  margin-top: 0.65rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(142, 162, 198, 0.14);
+}
+.notif-details summary {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--accent-cyan);
+  list-style: none;
+  user-select: none;
+}
+.notif-details summary::-webkit-details-marker { display: none; }
+.notif-details summary::after {
+  content: "▾";
+  font-size: 0.88rem;
+  transition: transform 0.2s ease;
+}
+.notif-details[open] summary::after {
+  transform: rotate(180deg);
+}
+.notif-details-body {
+  margin: 0.6rem 0 0;
+  padding: 0.75rem 0.9rem;
+  max-height: 300px;
+  overflow: auto;
+  border-radius: 10px;
+  background: rgba(3, 6, 16, 0.82);
+  border: 1px solid rgba(56, 182, 255, 0.2);
+  color: #d6e4fb;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 
 /* FAQ Cards & Rendered Markdown Prose */
 .faq-card { text-decoration: none; color: inherit; display: block; transition: transform 0.18s ease, border-color 0.18s ease; }

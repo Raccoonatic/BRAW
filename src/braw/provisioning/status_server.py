@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:53:35 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 18:34:45 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 19:18:41 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -55,7 +55,7 @@ def render_status_html(data: dict[str, Any], *, has_logo: bool = False) -> str:
         if state == "failed"
         else "This page refreshes automatically. You will be redirected to login when ready."
     )
-    favicon_tag = '<link rel="icon" type="image/png" href="/silhouette.png">' if has_logo else ""
+    favicon_tag = '<link rel="icon" type="image/png" sizes="64x64" href="/favicon.ico">' if has_logo else ""
     logo_img = '<img src="/silhouette.png" alt="BRAW Logo">' if has_logo else ""
 
     return f"""<!DOCTYPE html>
@@ -119,21 +119,26 @@ def render_status_html(data: dict[str, Any], *, has_logo: bool = False) -> str:
 
 def make_handler(status_file: Path, logo_file: Path | None = None) -> type[BaseHTTPRequestHandler]:
     """Create an HTTP handler bound to a specific bootstrap-status.json file."""
-    resolved_logo = logo_file or (Path(__file__).resolve().parent / "silhouette.png")
+    base_dir = Path(__file__).resolve().parent
+    resolved_logo = logo_file or (base_dir / "silhouette.png")
     logo_bytes = resolved_logo.read_bytes() if resolved_logo.is_file() else None
+    resolved_favicon = base_dir / "favicon.png"
+    favicon_bytes = resolved_favicon.read_bytes() if resolved_favicon.is_file() else logo_bytes
 
     class StatusHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802
-            if self.path.split("?", 1)[0] in {"/silhouette.png", "/favicon.ico"}:
-                if logo_bytes is None:
+            route = self.path.split("?", 1)[0]
+            if route in {"/silhouette.png", "/favicon.ico"}:
+                asset = favicon_bytes if route == "/favicon.ico" else logo_bytes
+                if asset is None:
                     self.send_error(404)
                     return
                 self.send_response(200)
                 self.send_header("Content-Type", "image/png")
                 self.send_header("Cache-Control", "public, max-age=3600")
-                self.send_header("Content-Length", str(len(logo_bytes)))
+                self.send_header("Content-Length", str(len(asset)))
                 self.end_headers()
-                self.wfile.write(logo_bytes)
+                self.wfile.write(asset)
                 return
 
             body = render_status_html(

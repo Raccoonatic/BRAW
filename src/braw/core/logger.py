@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 20:14:05 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/23 20:15:28 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 19:18:37 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -115,12 +115,16 @@ def log_and_notify(
     operation: str = "",
     likely_cause: str = "",
     next_step: str = "",
+    details: str = "",
     extra_secrets: Iterable[str] = (),
 ) -> int:
     """Write a redacted message to both the rotating log file and SQLite notifications."""
     safe_message = redact_secrets(message, extra_secrets)
     safe_cause = redact_secrets(likely_cause, extra_secrets)
     safe_next = redact_secrets(next_step, extra_secrets)
+    safe_details = redact_secrets(details, extra_secrets).strip()
+    if len(safe_details) > 12000:
+        safe_details = "... [earlier output truncated] ...\n" + safe_details[-11950:]
 
     normalized = level.strip().upper()
     py_level = getattr(logging, normalized, logging.INFO)
@@ -133,4 +137,5 @@ def log_and_notify(
         message=safe_message,
         likely_cause=safe_cause,
         next_step=safe_next,
+        details=safe_details,
     )
