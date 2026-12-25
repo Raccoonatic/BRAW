@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:13:13 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 12:40:27 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 17:29:32 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -39,6 +39,11 @@ from braw.core.system import (
     InspectionReport,
     collect_inspection_report,
     save_inspection_snapshots,
+)
+from braw.core.updater import (
+    DEFAULT_BRANCH,
+    check_for_braw_update,
+    run_braw_update,
 )
 from braw.routers.base import RouterAssessment
 from braw.routers.manual import assess_router, save_router_assessment
@@ -269,6 +274,31 @@ def build_parser() -> argparse.ArgumentParser:
         help="Turn ambient FX on, off, or check current state.",
     )
 
+    update_parser = subparsers.add_parser(
+        "update",
+        help="Check for or install the latest BRAW updates from GitHub.",
+    )
+    update_parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Check GitHub for a newer BRAW commit without modifying any files.",
+    )
+    update_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview what the updater would do without changing anything.",
+    )
+    update_parser.add_argument(
+        "--branch",
+        default=DEFAULT_BRANCH,
+        help=f"GitHub branch to track (default: {DEFAULT_BRANCH}).",
+    )
+    update_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output --check results as JSON.",
+    )
+
     return parser
 
 
@@ -370,6 +400,38 @@ def main(argv: list[str] | None = None) -> int:
             current = bool(store.get_state("ambient_fx_enabled", True))
             print(f"Ambient FX is currently: {'ON' if current else 'OFF'}")
         return 0
+
+    if args.command == "update":
+        paths = get_paths()
+        try:
+            if args.check:
+                result = check_for_braw_update(paths.state_dir, branch=args.branch)
+                if args.json:
+                    print(json.dumps(result.to_dict(), indent=2))
+                elif not result.reachable or result.remote is None:
+                    print(f"Could not reach GitHub right now: {result.error or 'unknown error'}")
+                    return 1
+                else:
+                    r = result.remote
+                    installed_short = result.installed_sha[:7] if result.installed_sha else "unknown (initial install)"
+                    print(f"BRAW Update Check ({r.repo} @ {r.branch})")
+                    print("=" * 54)
+                    print(f"Installed commit : {installed_short}")
+                    print(f"Latest on GitHub : {r.short_sha} — {r.message}")
+                    if r.date_utc:
+                        print(f"Published (UTC)  : {r.date_utc}")
+                    if result.update_available is False:
+                        print("\nStatus: Up to date! No update needed.")
+                    elif result.update_available is True:
+                        print("\nStatus: Update available! Run `braw update` to install.")
+                    else:
+                        print("\nStatus: Run `braw update` anytime to sync with the latest GitHub snapshot.")
+                return 0 if result.reachable else 1
+
+            return run_braw_update(branch=args.branch, dry_run=args.dry_run)
+        except ValueError as exc:
+            print(f"Error: {exc}")
+            return 2
 
     return 1
 

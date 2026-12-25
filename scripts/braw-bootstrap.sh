@@ -7,7 +7,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:56:51 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 12:44:00 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 17:22:37 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -199,6 +199,10 @@ ln -sf "${APP_DIR}/.venv/bin/braw" /usr/local/bin/braw
 chown -R root:braw "${APP_DIR}"
 chmod -R g+rX "${APP_DIR}"
 chmod 750 "${APP_DIR}/scripts/braw-priv-helper.sh"
+if [[ -f "${APP_DIR}/scripts/braw-update.sh" ]]; then
+  chown root:root "${APP_DIR}/scripts/braw-update.sh"
+  chmod 750 "${APP_DIR}/scripts/braw-update.sh"
+fi
 
 # Grant the restricted braw service user permission to run ONLY our whitelisted helper.
 cat >/etc/sudoers.d/braw-helper <<EOF
