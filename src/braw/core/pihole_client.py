@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:05:56 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/24 20:02:14 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 10:58:44 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -182,8 +182,16 @@ class PiholeClient:
         """Run `pihole -g` to refresh all subscribed blocklists."""
         return self._run_helper("pihole-gravity", timeout=300)
 
+    def install_unbound(self) -> CommandResult:
+        """Install and configure Unbound as a local recursive DNS resolver on 127.0.0.1#5335."""
+        return self._run_helper("unbound-install", timeout=300)
+
+    def import_firebog_green_lists(self) -> CommandResult:
+        """Import Firebog's verified green (ticked) blocklists into Gravity and rebuild."""
+        return self._run_helper("pihole-firebog-import", timeout=300)
+
     def set_upstream_preset(self, preset_key: str) -> CommandResult:
-        """Configure Pi-hole v6 dns.upstreams using a validated public preset."""
+        """Configure Pi-hole v6 dns.upstreams using a validated resolver preset."""
         preset = get_upstream_preset(preset_key)
         servers_json = json.dumps(list(preset.servers))
         return self._run_helper("pihole-set-upstreams", servers_json)

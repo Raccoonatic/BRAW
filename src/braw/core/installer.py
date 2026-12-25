@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:11:23 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/24 22:15:40 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 11:00:10 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -109,6 +109,23 @@ def verify_local_dns_resolution(server_ip: str = "127.0.0.1", domain: str = "exa
         return False
 
 
+def verify_unbound_resolution(domain: str = "pi-hole.net") -> bool:
+    """Run a direct `dig` lookup against Unbound on 127.0.0.1:5335."""
+    if not shutil.which("dig"):
+        return False
+    try:
+        proc = subprocess.run(
+            ["dig", "@127.0.0.1", "-p", "5335", domain, "+short", "+time=5", "+tries=1"],
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+        )
+        return proc.returncode == 0 and bool(proc.stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def _summarize_command_error(stdout: str, stderr: str, fallback: str) -> str:
     """Return a concise, human-readable tail from stderr/stdout when a helper command fails."""
     combined = "\n".join(part for part in (stderr.strip(), stdout.strip()) if part)
@@ -124,7 +141,7 @@ def run_pihole_installation(
     store: BrawStore,
     client: PiholeClient,
     *,
-    upstream_preset: str = "cloudflare",
+    upstream_preset: str = "unbound",
     admin_password: str | None = None,
     dry_run: bool = False,
     job_ctx: JobContext | None = None,
@@ -208,8 +225,29 @@ def run_pihole_installation(
         if not res.ok:
             return _finalize_report(paths, store, log, effective_dry_run, preset.key, False, False, steps)
 
-    # Stage 4: Pre-change Backup & Upstream DNS Configuration
-    report_progress(65, f"Configuring upstream DNS ({preset.label})")
+    # Stage 4: Install & Configure Local Unbound Recursive DNS (default standalone stack)
+    if preset.key == "unbound":
+        report_progress(58, "Installing & configuring Unbound recursive DNS (127.0.0.1#5335)")
+        ub_res = client.install_unbound()
+        if not ub_res.ok:
+            steps.append(
+                StepOutcome(
+                    step="Unbound Recursive DNS",
+                    status="Failed",
+                    detail=_summarize_command_error(ub_res.stdout, ub_res.stderr, "Unbound installation failed."),
+                )
+            )
+            return _finalize_report(paths, store, log, effective_dry_run, preset.key, pihole_ok, False, steps)
+
+        ub_detail = ub_res.stdout if ub_res.dry_run else "Unbound configured on 127.0.0.1#5335 with DNSSEC."
+        ub_status = "Working"
+        if not effective_dry_run and not verify_unbound_resolution():
+            ub_status = "Needs attention"
+            ub_detail = "Unbound started, but direct test lookup on port 5335 did not answer yet."
+        steps.append(StepOutcome(step="Unbound Recursive DNS", status=ub_status, detail=ub_detail))
+
+    # Stage 5: Pre-change Backup & Upstream DNS Configuration
+    report_progress(68, f"Configuring upstream DNS ({preset.label})")
     pihole_toml = Path("/etc/pihole/pihole.toml")
     if not effective_dry_run and pihole_toml.is_file():
         create_backup(paths.backups_dir, [pihole_toml], label="pre-upstream-dns", reason=f"Set upstream {preset.key}")
@@ -227,7 +265,26 @@ def run_pihole_installation(
         )
     )
 
-    # Stage 5: Optional Pi-hole Native Admin Password Sync
+    # Stage 6: Import Firebog Verified Green Blocklists & Rebuild Gravity
+    report_progress(76, "Importing Firebog green blocklists and rebuilding Gravity")
+    fb_res = client.import_firebog_green_lists()
+    steps.append(
+        StepOutcome(
+            step="Firebog Green Blocklists",
+            status="Working" if fb_res.ok else "Needs attention",
+            detail=fb_res.stdout if fb_res.dry_run else (
+                "Imported Firebog verified green blocklists and updated Gravity."
+                if fb_res.ok
+                else _summarize_command_error(
+                    fb_res.stdout,
+                    fb_res.stderr,
+                    "Could not fetch Firebog lists right now; Pi-hole default blocklist remains active.",
+                )
+            ),
+        )
+    )
+
+    # Stage 7: Optional Pi-hole Native Admin Password Sync
     if admin_password:
         report_progress(75, "Syncing Pi-hole native admin password")
         pw_ok, pw_detail = sync_pihole_password(client, admin_password)

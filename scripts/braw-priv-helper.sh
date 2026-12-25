@@ -7,7 +7,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:06:34 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/24 21:20:29 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 10:58:20 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -87,10 +87,14 @@ case "${ACTION}" in
     ;;
 
   pihole-set-upstreams)
-    # Expects a JSON array of IPv4 addresses, e.g. '["1.1.1.1", "1.0.0.1"]'
-    UPSTREAMS_RE='^\[("[0-9.]+"(,[[:space:]]*)?)+\]$'
+    # Expects a JSON array of IPv4 addresses with optional #port, e.g. '["127.0.0.1#5335"]'
+    UPSTREAMS_RE='^\[("[0-9.]+(#[0-9]{1,5})?"(,[[:space:]]*)?)+\]$'
     [[ "${ARG1}" =~ ${UPSTREAMS_RE} ]] || { echo "Invalid upstreams JSON" >&2; exit 2; }
     pihole-FTL --config dns.upstreams "${ARG1}"
+    if [[ "${ARG1}" == *"127.0.0.1#5335"* ]]; then
+      # Unbound validates DNSSEC directly; disable duplicate DNSSEC validation in Pi-hole.
+      pihole-FTL --config dns.dnssec false
+    fi
     exec pihole reloaddns
     ;;
 
@@ -139,6 +143,80 @@ case "${ACTION}" in
     bash "${TMP_INSTALLER}" --unattended
     # Grant the restricted braw service user read-only group access to Pi-hole DBs.
     id -u braw >/dev/null 2>&1 && getent group pihole >/dev/null 2>&1 && usermod -aG pihole braw || true
+    ;;
+
+  unbound-install)
+    apt-get update -y
+    apt-get install -y unbound dns-root-data
+
+    # Prevent Debian openresolv/unbound-resolvconf from hijacking /etc/resolv.conf on port 53.
+    systemctl disable --now unbound-resolvconf.service 2>/dev/null || true
+    if [[ -f /etc/resolvconf.conf ]]; then
+      sed -Ei 's/^unbound_conf=/#unbound_conf=/' /etc/resolvconf.conf
+    fi
+    rm -f /etc/unbound/unbound.conf.d/resolvconf_resolvers.conf
+
+    # Allow Unbound's 1 MB socket receive buffer cleanly without kernel warnings.
+    echo "net.core.rmem_max=1048576" >/etc/sysctl.d/99-braw-unbound.conf
+    sysctl -q -p /etc/sysctl.d/99-braw-unbound.conf 2>/dev/null || true
+
+    mkdir -p /etc/unbound/unbound.conf.d
+    cat >/etc/unbound/unbound.conf.d/pi-hole.conf <<'EOF'
+server:
+    verbosity: 0
+    interface: 127.0.0.1
+    port: 5335
+    do-ip4: yes
+    do-udp: yes
+    do-tcp: yes
+    do-ip6: no
+    prefer-ip6: no
+
+    harden-glue: yes
+    harden-dnssec-stripped: yes
+    use-caps-for-id: no
+    edns-buffer-size: 1232
+    prefetch: yes
+    num-threads: 1
+    so-rcvbuf: 1m
+
+    private-address: 192.168.0.0/16
+    private-address: 169.254.0.0/16
+    private-address: 172.16.0.0/12
+    private-address: 10.0.0.0/8
+    private-address: fd00::/8
+    private-address: fe80::/10
+EOF
+
+    unbound-checkconf
+    systemctl enable unbound.service
+    systemctl restart unbound.service
+    ;;
+
+  pihole-firebog-import)
+    FIREBOG_URL="https://v.firebog.net/hosts/lists.php?type=tick"
+    TMP_LISTS="$(mktemp /tmp/firebog-green.XXXXXX.txt)"
+    trap 'rm -f "${TMP_LISTS}"' EXIT
+
+    curl -fsSL --max-time 30 "${FIREBOG_URL}" -o "${TMP_LISTS}"
+    ADDED=0
+    while IFS= read -r line; do
+      url="$(printf '%s' "${line}" | tr -d '\r' | xargs)"
+      [[ -z "${url}" || "${url}" == \#* ]] && continue
+      if [[ "${url}" =~ ^https?://[^[:space:]]+$ ]]; then
+        escaped="${url//\'/\'\'}"
+        sqlite3 /etc/pihole/gravity.db \
+          "INSERT OR IGNORE INTO adlist (address, enabled, comment) VALUES ('${escaped}', 1, 'Firebog Green (BRAW)');"
+        ADDED=$((ADDED + 1))
+      fi
+    done < "${TMP_LISTS}"
+
+    if [[ "${ADDED}" -eq 0 ]]; then
+      echo "No valid Firebog green lists were retrieved." >&2
+      exit 1
+    fi
+    echo "Imported ${ADDED} Firebog green blocklists; rebuilding Gravity..."
+    exec pihole -g
     ;;
 
   system-reboot)

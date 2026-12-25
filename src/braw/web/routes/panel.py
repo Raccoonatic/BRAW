@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 22:05:54 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/24 22:15:34 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 11:01:54 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -84,7 +84,7 @@ def _build_tutorial_state(
     dhcp_done = bool(store.get_state("tutorial_step_3", False)) or setup_complete
     dns_done = bool(store.get_state("tutorial_step_4", False)) or setup_complete
 
-    upstream_key = str(store.get_state("upstream_dns", "cloudflare"))
+    upstream_key = str(store.get_state("upstream_dns", "unbound"))
     upstream_label = UPSTREAM_PRESETS[upstream_key].label if upstream_key in UPSTREAM_PRESETS else upstream_key
 
     steps = [
@@ -150,7 +150,7 @@ def _render_next_steps() -> Any:
     inspection = collect_inspection_report(check_network=True)
     network = discover_network(check_gateway=True)
     router_assessment = assess_router(network, probe_ports=True)
-    selected_upstream = str(store.get_state("upstream_dns", "cloudflare"))
+    selected_upstream = str(store.get_state("upstream_dns", "unbound"))
     tutorial = _build_tutorial_state(store, pihole, inspection, network, router_assessment)
 
     return render_template(
@@ -284,12 +284,11 @@ def verify_dns_step() -> Any:
 @panel_bp.post("/setup/install")
 @login_required
 def start_install() -> Any:
-    """Launch idempotent Pi-hole setup in the background under the server-side lock."""
+    """Launch idempotent Pi-hole + Unbound + Firebog setup under the server-side lock."""
     paths, store, jobs, pihole = _services()
-    upstream = request.form.get("upstream", "cloudflare").strip().lower()
+    upstream = request.form.get("upstream", "unbound").strip().lower()
     if upstream not in UPSTREAM_PRESETS:
-        flash("Please choose a valid upstream DNS provider.", "danger")
-        return redirect(url_for("panel.home", view="setup"))
+        upstream = "unbound"
 
     dry_run = bool(current_app.config.get("BRAW_DRY_RUN", False))
 

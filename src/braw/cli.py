@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 19:13:13 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/24 01:25:03 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 11:00:46 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -226,9 +226,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     install_parser.add_argument(
         "--upstream",
-        choices=("cloudflare", "google", "quad9"),
-        default="cloudflare",
-        help="Public upstream DNS provider to configure (default: cloudflare).",
+        choices=("unbound", "cloudflare", "google", "quad9"),
+        default="unbound",
+        help="Upstream DNS resolver to configure (default: unbound).",
     )
     install_parser.add_argument(
         "--dry-run",

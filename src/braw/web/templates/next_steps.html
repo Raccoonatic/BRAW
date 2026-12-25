@@ -78,29 +78,30 @@
       </div>
 
     {% elif tutorial.active_number == 2 %}
-      <div class="step-eyebrow">Goal 2 of 4 • Ad-Blocking Engine</div>
-      <h2>Install Pi-hole Ad-Blocker</h2>
+      <div class="step-eyebrow">Goal 2 of 4 • Ad-Blocking &amp; Private DNS</div>
+      <h2>Install Pi-hole + Unbound</h2>
       <p class="step-desc">
-        Pick a trusted DNS provider for normal websites (Cloudflare is a great default), then click <strong>Install Pi-hole</strong>. This takes a few minutes — BRAW will lock the screen while it works.
+        One click installs <strong>Pi-hole v6</strong>, configures <strong>Unbound</strong> as your private local DNS resolver (no Google or Cloudflare middleman), and loads <strong>Firebog's verified green blocklists</strong>. This takes a few minutes — BRAW will lock the screen while it works.
       </p>
 
-      <form method="post" action="{{ url_for('panel.start_install') }}" data-braw-lock="true" data-lock-title="Installing Pi-hole" data-lock-step="Starting automated setup...">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="preset-stack">
-          {% for preset in presets %}
-          <label class="preset-option">
-            <input type="radio" name="upstream" value="{{ preset.key }}" {% if preset.key == selected_upstream %}checked{% endif %}>
-            <div>
-              <strong>{{ preset.label }}</strong>
-              <div class="muted" style="font-size:0.84rem; margin-top:0.15rem;">{{ preset.description }}</div>
-            </div>
-          </label>
-          {% endfor %}
+      <div class="glance-grid">
+        <div class="glance-box">
+          <div class="glance-label">DNS Resolver</div>
+          <div class="glance-val">Unbound (Local Recursive)</div>
         </div>
+        <div class="glance-box">
+          <div class="glance-label">Blocklists</div>
+          <div class="glance-val">Firebog Verified Green</div>
+        </div>
+      </div>
+
+      <form method="post" action="{{ url_for('panel.start_install') }}" data-braw-lock="true" data-lock-title="Installing Pi-hole + Unbound" data-lock-step="Starting automated setup...">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="upstream" value="unbound">
 
         <div class="step-actions">
           <button type="submit" class="btn btn-primary">
-            {{ "Reconfigure Pi-hole" if pihole_already_installed else "Install Pi-hole" }}
+            {{ "Verify & Reconfigure Stack" if pihole_already_installed else "Install Pi-hole + Unbound" }}
           </button>
           {% if pihole_already_installed or dry_run_mode %}
           <button type="button" class="btn" data-verify-url="{{ url_for('panel.verify_pihole_step') }}">

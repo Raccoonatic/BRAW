@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 21:05:18 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/24 20:02:15 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 10:58:15 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -31,10 +31,16 @@ class UpstreamPreset:
 
 
 UPSTREAM_PRESETS: dict[str, UpstreamPreset] = {
+    "unbound": UpstreamPreset(
+        key="unbound",
+        label="Unbound Local Recursive DNS (127.0.0.1#5335)",
+        description="Private on-device recursive resolver with DNSSEC validation — no third-party DNS provider.",
+        servers=("127.0.0.1#5335",),
+    ),
     "cloudflare": UpstreamPreset(
         key="cloudflare",
         label="Cloudflare (1.1.1.1)",
-        description="Fast, privacy-focused public DNS resolver (default recommendation).",
+        description="Fast, privacy-focused public DNS resolver.",
         servers=("1.1.1.1", "1.0.0.1"),
     ),
     "google": UpstreamPreset(
