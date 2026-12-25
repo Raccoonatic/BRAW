@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/23 22:05:54 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/25 16:36:15 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/25 18:24:38 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -79,8 +79,8 @@ def _build_tutorial_state(
 ) -> dict[str, Any]:
     """Compute ordered completed / active / upcoming cards for the guided setup tutorial."""
     setup_complete = bool(store.get_state("setup_complete", False))
-    pihole_ready = bool(store.get_state("tutorial_step_2", False)) or pihole.is_installed()
-    pi_ready = bool(store.get_state("tutorial_step_1", False)) or pihole_ready or setup_complete
+    pihole_ready = bool(store.get_state("tutorial_step_2", False)) or setup_complete
+    pi_ready = bool(store.get_state("tutorial_step_1", False)) or pihole_ready
     dhcp_done = bool(store.get_state("tutorial_step_3", False)) or setup_complete
     dns_done = bool(store.get_state("tutorial_step_4", False)) or setup_complete
 
@@ -281,6 +281,17 @@ def verify_dns_step() -> Any:
     store.set_state("tutorial_step_4", True)
     store.set_state("setup_complete", True)
     return _verify_response(True, "Setup complete! Welcome to BRAW.", all_complete=True)
+
+
+@panel_bp.post("/setup/reset")
+@login_required
+def reset_tutorial() -> Any:
+    """Allow revisiting and re-running the 4 guided setup goals without erasing Pi-hole or BRAW."""
+    _, store, _, _ = _services()
+    for key in ("tutorial_step_1", "tutorial_step_2", "tutorial_step_3", "tutorial_step_4", "setup_complete"):
+        store.set_state(key, False)
+    flash("Guided setup unlocked — you can re-verify any step now.", "info")
+    return redirect(url_for("panel.home", view="setup"))
 
 
 @panel_bp.post("/setup/install")

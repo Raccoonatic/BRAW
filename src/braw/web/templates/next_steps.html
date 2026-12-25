@@ -213,7 +213,13 @@
     <p class="muted" style="max-width:460px; margin:0 auto 1.35rem; line-height:1.55;">
       BRAW is set up and your <strong>Next Steps</strong> tab is now your main <strong>Panel</strong>. You can toggle blocking, pause ads, and watch live metrics anytime.
     </p>
-    <a href="{{ url_for('panel.home') }}" class="btn btn-primary">Open Main Panel →</a>
+    <div class="row" style="justify-content:center;">
+      <a href="{{ url_for('panel.home') }}" class="btn btn-primary">Open Main Panel →</a>
+      <form method="post" action="{{ url_for('panel.reset_tutorial') }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-ghost">Re-run Guided Setup</button>
+      </form>
+    </div>
   </section>
 
   <!-- Upcoming Uncompleted Steps (Dimmed Below) -->
