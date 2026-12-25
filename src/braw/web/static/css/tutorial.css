@@ -6,7 +6,7 @@
 /*   By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█       */
 /*                                                   ███████░░░░███████       */
 /*   Created: 2026/12/24 22:16:33 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░      */
-/*   Updated: 2026/12/24 22:32:34 by Mapache            ▒ ░██  ██░ ▒          */
+/*   Updated: 2026/12/25 22:45:35 by Mapache            ▒ ░██  ██░ ▒          */
 /*                                                         ██████             */
 /*                                                                            */
 /* ************************************************************************** */
@@ -16,8 +16,10 @@
   width: min(680px, 100%);
   margin: 0 auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
+.tutorial-shell > * { min-width: 0; max-width: 100%; }
 
 .tutorial-header {
   text-align: center;
@@ -143,7 +145,7 @@
 /* Glance pills & copyable chips inside the active step */
 .glance-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
   gap: 0.7rem;
   margin-bottom: 1.25rem;
 }
